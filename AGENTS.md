@@ -1,5 +1,7 @@
 # AGENTS.md — PoMode
 
+For UNITE model and brain work, follow the shared guidance in `../PoPunkouterSoftware/docs/unite/docs/AGENTS-SECTION.md`.
+
 Read this before changing anything; CLAUDE.md only points here. Sections 1-3 are the rules every session follows;
 "This repo" below them is what is specific to PoMode, including where it deviates from the standard and why.
 
