@@ -84,7 +84,7 @@
         @if (_uploading)
         {
             <div class="upload-progress">
-                <RadzenProgressBar Value="@_uploadPercent" ShowValue="false" />
+                <RadzenProgressBar Value="@_uploadPercent" ShowValue="false" AriaLabel="Upload progress" />
                 <RadzenText class="upload-progress-text" Text="@UploadProgressText" />
             </div>
         }

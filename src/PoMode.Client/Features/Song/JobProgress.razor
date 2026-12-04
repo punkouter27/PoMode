@@ -15,7 +15,7 @@
                           ButtonStyle="ButtonStyle.Light" Click="@(() => OnCancel.InvokeAsync())" />
         }
     </div>
-    <RadzenProgressBar Value="@((Status.Progress) * 100)" ShowValue="false" />
+    <RadzenProgressBar Value="@((Status.Progress) * 100)" ShowValue="false" AriaLabel="Analysis progress" />
     @* How long is left, from how long the same models took on earlier songs here. Absent rather than
        guessed when a remaining model has never been timed on this server. *@
     @if (IsRunning && EtaText is { } eta)
