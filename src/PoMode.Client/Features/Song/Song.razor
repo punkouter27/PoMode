@@ -45,46 +45,55 @@
         <RadzenButton Text="Back to your songs" Icon="library_music" ButtonStyle="ButtonStyle.Primary" Click="@BackToLibrary" />
     </div>
 }
-
-@* Where this audio came from, when the server knows. A hum take is a melody the user sang over a
-   progression this app chose for them, and the mode below is a fact about that melody — without the
-   provenance the page reports a mode on an unexplained file. The demo says it was synthesized. *@
-@if (_visual is null && _status?.Origin is { } origin)
+else if (_loadError is not null)
 {
-    <div class="song-origin"><OriginBadge Origin="origin" /></div>
+    <div class="song-missing" role="alert">
+        <p>@_loadError</p>
+        <RadzenButton Text="Try again" Icon="refresh" ButtonStyle="ButtonStyle.Primary" Click="@ReloadAsync" />
+    </div>
 }
-
-@if (_status is not null && (_status.Stage != JobStage.Complete || _visual is null))
+else
 {
-    <JobProgress Status="_status" OnCancel="@CancelJobAsync" QueueAhead="_queueAhead" />
-    @if (_status.Stage is JobStage.Failed or JobStage.Cancelled)
+    @* Where this audio came from, when the server knows. A hum take is a melody the user sang over a
+       progression this app chose for them, and the mode below is a fact about that melody — without the
+       provenance the page reports a mode on an unexplained file. The demo says it was synthesized. *@
+    @if (_visual is null && _status?.Origin is { } origin)
     {
-        @* Without this a failed or cancelled job is a dead end. *@
-        <div class="analyze-another">
-            <RadzenButton Text="Analyze another track" Icon="upload_file" ButtonStyle="ButtonStyle.Primary"
-                          Click="@BackToLibrary" />
-        </div>
+        <div class="song-origin"><OriginBadge Origin="origin" /></div>
     }
-    @if (_preview is { } preview && preview.Confidence > 0 && !_status.Stage.IsTerminal())
-    {
-        <RadzenText class="preview-line"
-                    Text="@($"First look: likely {preview.TonicName}, ~{preview.TempoBpm:0} BPM — the full analysis is refining this…")" />
-    }
-    @if (_status.Stage == JobStage.Complete && _visual is null)
-    {
-        <RadzenCard aria-hidden="true">
-            <div class="pm-skeleton results-skeleton"></div>
-        </RadzenCard>
-    }
-}
 
-@if (_visual is not null && _result is not null && _status is not null)
-{
-    <SongView Status="_status" Result="_result" Visual="_visual"
-              SelectedWindowIndex="_selectedWindow" PlayheadSec="_playheadSec"
-              OnSeek="OnSeek"
-              OnAnalyzeNew="@BackToLibrary"
-              OnRerun="@OpenRerun" />
+    @if (_status is not null && (_status.Stage != JobStage.Complete || _visual is null))
+    {
+        <JobProgress Status="_status" OnCancel="@CancelJobAsync" QueueAhead="_queueAhead" />
+        @if (_status.Stage is JobStage.Failed or JobStage.Cancelled)
+        {
+            @* Without this a failed or cancelled job is a dead end. *@
+            <div class="analyze-another">
+                <RadzenButton Text="Analyze another track" Icon="upload_file" ButtonStyle="ButtonStyle.Primary"
+                              Click="@BackToLibrary" />
+            </div>
+        }
+        @if (_preview is { } preview && preview.Confidence > 0 && !_status.Stage.IsTerminal())
+        {
+            <RadzenText class="preview-line"
+                        Text="@($"First look: likely {preview.TonicName}, ~{preview.TempoBpm:0} BPM — the full analysis is refining this…")" />
+        }
+        @if (_status.Stage == JobStage.Complete && _visual is null)
+        {
+            <RadzenCard aria-hidden="true">
+                <div class="pm-skeleton results-skeleton"></div>
+            </RadzenCard>
+        }
+    }
+
+    @if (_visual is not null && _result is not null && _status is not null)
+    {
+        <SongView Status="_status" Result="_result" Visual="_visual"
+                  SelectedWindowIndex="_selectedWindow" PlayheadSec="_playheadSec"
+                  OnSeek="OnSeek"
+                  OnAnalyzeNew="@BackToLibrary"
+                  OnRerun="@OpenRerun" />
+    }
 }
 
 @code {
@@ -98,6 +107,9 @@
 
     /// <summary>A stale or mistyped link, or a song in someone else's library.</summary>
     private bool _missing;
+
+    /// <summary>Transient server/network failure — distinct from 404 so a restart never claims the song was deleted.</summary>
+    private string? _loadError;
 
     /// <summary>Jobs that will run before the tracked one, while it waits; pushed by the hub.</summary>
     private int? _queueAhead;
@@ -121,10 +133,17 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        if (Id == _status?.JobId)
+        if (Id == _status?.JobId && _loadError is null && !_missing)
         {
             return;
         }
+        await LoadJobAsync();
+    }
+
+    private Task ReloadAsync() => LoadJobAsync();
+
+    private async Task LoadJobAsync()
+    {
         _visual = null;
         _result = null;
         _selectedWindow = null;
@@ -133,6 +152,7 @@
         _queueAhead = null;
         _status = null;
         _missing = false;
+        _loadError = null;
         try
         {
             if (await Analysis.GetStatusAsync(Id) is { } status)
@@ -140,12 +160,18 @@
                 await TrackJobAsync(status);
                 return;
             }
+            _missing = true;
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            // Treated as missing below: the page says so rather than sitting empty.
+            _status = null;
+            _missing = true;
         }
-        _missing = true;
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            _status = null;
+            _loadError = "The server could not be reached. Try again in a moment.";
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -154,13 +180,20 @@
         {
             return;
         }
-        _pitchWorker = await JS.InvokeAsync<IJSObjectReference>("import", "./js/infer/pitch-worker.js");
-        _separation = await JS.InvokeAsync<IJSObjectReference>("import", "./js/infer/separation.js");
-        // A fresh upload arrives here already waiting on the browser more often than not: the push
-        // that said so may have landed before these modules did, so look once more now they are in.
-        if (_status is { Stage: JobStage.AwaitingClient } waiting)
+        try
         {
-            await OnStatusChanged(waiting);
+            _pitchWorker = await JS.InvokeAsync<IJSObjectReference>("import", "./js/infer/pitch-worker.js");
+            _separation = await JS.InvokeAsync<IJSObjectReference>("import", "./js/infer/separation.js");
+            // A fresh upload arrives here already waiting on the browser more often than not: the push
+            // that said so may have landed before these modules did, so look once more now they are in.
+            if (_status is { Stage: JobStage.AwaitingClient } waiting)
+            {
+                await OnStatusChanged(waiting);
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        {
+            // Module unavailable (e.g. server restarting or offline): do not trip the error boundary.
         }
     }
 
@@ -197,10 +230,16 @@
             "The job stops at the next safe point.");
     }
 
-    /// <summary>Connect the hub once, subscribe to the job, and reconcile against the current status.</summary>
+    /// <summary>Connect the hub once, subscribe to the job, and reconcile against the current status.
+    /// Terminal jobs (already Complete/Failed/Cancelled) skip SignalR completely.</summary>
     private async Task TrackJobAsync(JobStatusDto status)
     {
         _status = status;
+        if (status.Stage.IsTerminal())
+        {
+            await OnStatusChanged(status);
+            return;
+        }
         if (_hub is null)
         {
             // Progress is pushed, never polled, so a dropped socket (a phone waking, a network blip)
