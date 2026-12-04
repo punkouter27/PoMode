@@ -112,12 +112,14 @@ builder.Services.AddSingleton<IStemSeparator, OnnxStemSeparator>();
 // After HTDemucs on purpose: same rank, so registration order keeps HTDemucs the default.
 builder.Services.AddSingleton<IStemSeparator, MdxStemSeparator>();
 builder.Services.AddSingleton<IStemSeparator, ClientDelegatedStemSeparator>();
-// FakeStemSeparator stays registered in Production for mobile on Azure, reruns, and jam takes where
-// no server ONNX separator or browser WebGPU client is present (failed browser separation still fails
-// the job rather than falling back mid-run).
-builder.Services.AddSingleton<IStemSeparator, FakeStemSeparator>();
-// The pitch and chord fakes exist only for Development and Test suites; Production never lists them.
+// The Fake* placeholders exist only for Development and Test suites; Production never lists them
+// (owner rule: never mock data). With no real separator the planner skips separation instead
+// (ExecutionPlanner.NoSeparatorExecutor) and every later stage reads the upload itself.
 var withFakes = !builder.Environment.IsProduction();
+if (withFakes)
+{
+    builder.Services.AddSingleton<IStemSeparator, FakeStemSeparator>();
+}
 // RMVPE and Basic Pitch share a rank (both local models), so registration order decides the default:
 // RMVPE first, on the accuracy numbers in test-reports/model-accuracy.html. Basic Pitch still transcribes the backing stem.
 builder.Services.AddSingleton<IPitchTracker, RmvpePitchTracker>();

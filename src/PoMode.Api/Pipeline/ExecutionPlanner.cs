@@ -37,6 +37,13 @@ public sealed class ExecutionPlanner(
     public static bool IsUserSelectable(IStageExecutor executor)
         => !executor.IsPlaceholder;
 
+    /// <summary>
+    /// The Separating plan when no real separator can run (Production on Azure without a browser
+    /// that can help): the stage is skipped, no stems are written, and every later stage reads the
+    /// upload itself. Honest where copying the mix in as "stems" was mock data.
+    /// </summary>
+    public const string NoSeparatorExecutor = "SkippedNoSeparator";
+
     /// <summary>"No picks": shared empty so the stage loop never null-checks.</summary>
     private static readonly IReadOnlyDictionary<string, string> NoPicks =
         new Dictionary<string, string>();
@@ -59,7 +66,7 @@ public sealed class ExecutionPlanner(
         preferredExecutors ??= NoPicks;
         return
         [
-            await PlanStageAsync(StageNames.Separating, stemSeparators, browserCanInfer, preferredExecutors, ct),
+            await PlanStageAsync(StageNames.Separating, stemSeparators, browserCanInfer, preferredExecutors, ct, NoSeparatorExecutor),
             await PlanStageAsync(StageNames.PitchTracking, pitchTrackers, browserCanInfer, preferredExecutors, ct),
             await PlanStageAsync(StageNames.ChordDetecting, chordRecognizers, browserCanInfer, preferredExecutors, ct),
             new StagePlan(StageNames.ModalAnalysis, ExecutionTier.Local, "ModalAnalysisEngine"),
@@ -118,7 +125,8 @@ public sealed class ExecutionPlanner(
         IEnumerable<TExecutor> candidates,
         bool browserCanInfer,
         IReadOnlyDictionary<string, string> preferredExecutors,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? whenNoneAvailable = null)
         where TExecutor : IStageExecutor
     {
         var eligible = candidates
@@ -147,6 +155,8 @@ public sealed class ExecutionPlanner(
                 return new StagePlan(stage, candidate.Tier, candidate.Name, candidate.IsPlaceholder);
             }
         }
-        throw new InvalidOperationException($"No executor is available for stage {stage}.");
+        return whenNoneAvailable is not null
+            ? new StagePlan(stage, ExecutionTier.Local, whenNoneAvailable)
+            : throw new InvalidOperationException($"No executor is available for stage {stage}.");
     }
 }

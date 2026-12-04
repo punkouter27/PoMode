@@ -84,14 +84,17 @@ public sealed class AnalysisPipeline(
             var heavySeparation = separationPlan is not null
                 && stemSeparators.FirstOrDefault(s => s.Name == separationPlan.Executor)
                     is { UsesLocalModel: true } or { Tier: ExecutionTier.ClientDelegated };
-            if (heavySeparation
-                && !state.CompletedStages.Contains(StageNames.Separating)
-                && AudioDecoder.TryReadDurationSeconds(store.InputPath(state)) is { } inputSeconds
-                && inputSeconds < ShortClipSeconds)
+            var noSeparator = separationPlan?.Executor == ExecutionPlanner.NoSeparatorExecutor;
+            if (!state.CompletedStages.Contains(StageNames.Separating)
+                && (noSeparator
+                    || (heavySeparation
+                        && AudioDecoder.TryReadDurationSeconds(store.InputPath(state)) is { } inputSeconds
+                        && inputSeconds < ShortClipSeconds)))
             {
                 var now = _time.GetUtcNow();
                 state.StageHistory.Add(new StageRecord(
-                    StageNames.Separating, ExecutionTier.Local, "SkippedShortClip", now, now));
+                    StageNames.Separating, ExecutionTier.Local,
+                    noSeparator ? ExecutionPlanner.NoSeparatorExecutor : "SkippedShortClip", now, now));
                 state.CompletedStages.Add(StageNames.Separating);
                 await PersistAsync(state, ct);
             }

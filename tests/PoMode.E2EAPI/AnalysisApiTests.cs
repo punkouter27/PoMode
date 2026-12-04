@@ -134,12 +134,15 @@ public sealed class AnalysisApiTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/analysis/C%3Afoo")).StatusCode);
     }
 
-    private sealed class UnavailableStemSeparator : PoMode.Api.Pipeline.IStemSeparator
+    // Separation is the one stage with an honest skip (no stems; the mix is analysed), so the
+    // pitch stage is the one that must fail when nothing can run it.
+    private sealed class UnavailablePitchTracker : PoMode.Api.Pipeline.IPitchTracker
     {
-        public string Name => nameof(UnavailableStemSeparator);
+        public string Name => nameof(UnavailablePitchTracker);
         public ExecutionTier Tier => ExecutionTier.Local;
         public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(false);
-        public Task SeparateAsync(PoMode.Api.Pipeline.StageContext context, CancellationToken ct) => Task.CompletedTask;
+        public Task<IReadOnlyList<NoteEvent>> TrackAsync(PoMode.Api.Pipeline.StageContext context, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<NoteEvent>>([]);
     }
 
     [Fact]
@@ -147,8 +150,8 @@ public sealed class AnalysisApiTests : IDisposable
     {
         await using var factory = Factory().WithWebHostBuilder(b => b.ConfigureServices(services =>
         {
-            services.RemoveAll<PoMode.Api.Pipeline.IStemSeparator>();
-            services.AddSingleton<PoMode.Api.Pipeline.IStemSeparator, UnavailableStemSeparator>();
+            services.RemoveAll<PoMode.Api.Pipeline.IPitchTracker>();
+            services.AddSingleton<PoMode.Api.Pipeline.IPitchTracker, UnavailablePitchTracker>();
         }));
         using var client = factory.CreateClient();
 
@@ -157,6 +160,6 @@ public sealed class AnalysisApiTests : IDisposable
         response.EnsureSuccessStatusCode();
         var status = await response.Content.ReadFromJsonAsync<JobStatusDto>();
         Assert.Equal(JobStage.Failed, status!.Stage);
-        Assert.Contains("Separating", status.Error);
+        Assert.Contains("PitchTracking", status.Error);
     }
 }

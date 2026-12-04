@@ -41,6 +41,15 @@ public class ExecutionPlannerTests
             new StubExecutor("ClassicX", ExecutionTier.Local, available: true));
         var fallbackPlan = await fallbackPlanner.PlanAsync(CancellationToken.None);
         Assert.Equal("ClassicX", fallbackPlan[0].Executor);
+
+        // Nothing real can separate (Production without a helping browser): separation is skipped
+        // and analysis reads the mix — never a placeholder copying the mix in as "stems".
+        var local = new StubExecutor("LocalX", ExecutionTier.Local, available: true);
+        var noSeparator = await new ExecutionPlanner(
+                [new StubExecutor("BrowserOnly", ExecutionTier.ClientDelegated, available: true)], [local], [local])
+            .PlanAsync(CancellationToken.None);
+        Assert.Equal(ExecutionPlanner.NoSeparatorExecutor, noSeparator[0].Executor);
+        Assert.False(noSeparator[0].IsPlaceholder);
     }
 
     [Fact]

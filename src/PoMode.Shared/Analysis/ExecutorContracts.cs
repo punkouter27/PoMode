@@ -40,6 +40,7 @@ public static class ExecutorNames
         ["FakeStemSeparator"] = "Placeholder separation",
         ["SkippedDryVocal"] = "Skipped (solo voice)",
         ["SkippedShortClip"] = "Skipped (short clip)",
+        ["SkippedNoSeparator"] = "Skipped (no separator here; full mix analysed)",
         ["RmvpePitchTracker"] = "RMVPE",
         ["OnnxPitchTracker"] = "Basic Pitch",
         ["ClientDelegatedPitchTracker"] = "Basic Pitch (your browser)",

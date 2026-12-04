@@ -243,7 +243,9 @@ Never run test suites against the live site; live checks = at most 6 page loads 
   aliases PoMode's own tokens (music palette, key hue) to `--po-*`. Light/dark follow the device only.
 - Tab with nothing focused opens the developer window `/po-dev.html` (`js/po-devwindow.js`, `js/po-dev.js`);
   `FocusOnNavigate` runs only after the first in-app navigation so a fresh page has nothing focused.
-- "USING MOCK DATA" banner whenever a result came from a fake/placeholder executor.
+- **Never mock data in Production** (owner rule 2026-12-04): no `Fake*` executor is registered there. With no real
+  separator the plan says `SkippedNoSeparator` and the mix is analysed unseparated. The "USING MOCK DATA" banner
+  remains for Development/Test runs (and old jobs) whose result came from a fake/placeholder executor.
 - Every form validates with a FluentValidation validator in `PoMode.Shared/Validation`, shows the message inline
   and disables its submit while busy; the endpoint runs the same rule and returns `ValidationProblem`.
   Validators are registered BY TYPE (`AddScoped<IValidator<X>, XValidator>()` in both `Program.cs` files), never
