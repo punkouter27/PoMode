@@ -6,6 +6,7 @@
 }
 
 .upload-progress-text {
+    margin: 0;
     font-size: 0.85rem;
     color: var(--pm-fg-muted);
 }
@@ -31,12 +32,14 @@
 }
 
 .demo-pointer-sub {
+    margin: 0;
     min-width: 0;
     color: var(--pm-info);
     font-size: var(--pm-text-sm);
 }
 
 .recording-hint {
+    margin: 0;
     color: var(--pm-note-outside);
 }
 
@@ -113,6 +116,7 @@
 }
 
 .upload-hero-sub {
+    margin: 0;
     color: var(--pm-fg-muted);
     max-width: 34rem;
     font-size: 0.9rem;

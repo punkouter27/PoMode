@@ -213,7 +213,7 @@ h1, h2, h3 { font-family: var(--po-font-display); letter-spacing: -0.01em; }
 }
 
 /* ── Shell: /diag status cards ── */
-.po-diag { display: grid; gap: var(--po-space-4); max-width: 960px; margin: 0 auto; padding: var(--po-space-5) var(--po-space-4); }
+.po-diag { display: grid; gap: var(--po-space-4); width: 100%; box-sizing: border-box; max-width: 960px; margin: 0 auto; padding: var(--po-space-5) var(--po-space-4); }
 .po-diag__group { display: grid; gap: var(--po-space-2); }
 .po-diag__card {
   display: grid;
@@ -278,6 +278,12 @@ main {
 .po-diag__detail { grid-column: 1 / -1; font-size: var(--po-text-sm); color: var(--po-text); overflow-wrap: anywhere; }
 .po-diag__problem { grid-column: 1 / -1; font-size: var(--po-text-sm); color: var(--po-text); overflow-wrap: anywhere; }
 .po-diag__problem::before { content: "Problem: "; font-weight: 600; }
+/* A wide screen lays the checks two to a row (heading across both), so the list is half as long. */
+@media (min-width: 1100px) {
+  .po-diag { max-width: 1200px; }
+  .po-diag__group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .po-diag__group > h2, .po-diag__group > .po-diag__meta { grid-column: 1 / -1; }
+}
 @media (max-width: 480px) {
   .po-diag__card { grid-template-columns: minmax(0, 1fr); }
   .po-diag__facts { justify-self: start; }

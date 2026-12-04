@@ -10,6 +10,13 @@
     <RadzenCard class="practice-history" data-take-count="@history.Takes.Count">
         <h2 class="pm-sr-only">Your takes over these chords</h2>
         <p class="history-summary">@history.Summary</p>
+        @if (history.Takes.Count == 0)
+        {
+            @* An empty list should say how to fill it. *@
+            <p class="history-hint">A take is one melody you sing over the chords on the Sing tab. Each one is kept here with the mode it turned out to be in.</p>
+            <RadzenButton Text="Sing a take" Icon="mic" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                          Click="@OnSing" id="practice-history-sing" />
+        }
     </RadzenCard>
     @if (history.Takes.Count > 0)
     {
@@ -26,6 +33,9 @@ else
 @code {
     /// <summary>The takes over the backing Practice has on, or null before the first read lands.</summary>
     [Parameter] public TakeHistoryDto? History { get; set; }
+
+    /// <summary>Raised by the empty list's "Sing a take" button: back to the Sing tab.</summary>
+    [Parameter] public EventCallback OnSing { get; set; }
 
     /// <summary>Raised with a take's job id once the list has deleted it.</summary>
     [Parameter] public EventCallback<string> OnDeleted { get; set; }

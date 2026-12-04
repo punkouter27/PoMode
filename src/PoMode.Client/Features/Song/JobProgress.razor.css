@@ -39,6 +39,7 @@
 }
 
 .current-step {
+    margin: 0;
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--pm-fg);

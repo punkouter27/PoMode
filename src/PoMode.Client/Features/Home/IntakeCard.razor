@@ -22,7 +22,7 @@
             <RadzenIcon Icon="graphic_eq" class="upload-hero-icon" />
         }
         <RadzenText TextStyle="TextStyle.H6" TagName="TagName.H1" Text="@(Compact ? "Add a track" : "Drop a track, get the theory")" />
-        <RadzenText class="upload-hero-sub" Text=".mp3, .wav or .m4a · up to 100 MB" />
+        <p class="upload-hero-sub">.mp3, .wav or .m4a · up to 100 MB</p>
         @* A plain file input dressed as a Radzen button rather than RadzenUpload: RadzenUpload POSTs
            the file itself in one request, and the point here is that the bytes go over tus so a
            dropped connection resumes instead of restarting. The input covers the button, so a click
@@ -47,7 +47,7 @@
                 <RadzenButton Text="Stop and analyze" Icon="stop"
                               ButtonStyle="ButtonStyle.Danger" Click="@OnStopRecording" Disabled="@_stopping"
                               id="record-stop" />
-                <RadzenText class="recording-hint" role="status" Text="Recording a song…" />
+                <p class="recording-hint" role="status">Recording a song…</p>
                 @* What the microphone is hearing, so a take that is too quiet or clipping shows before
                    it is uploaded (audio-recorder.js watchLevel). Red when it hits full scale. *@
                 <div class="record-meter" @ref="_meter" role="meter" aria-label="Microphone level"
@@ -71,7 +71,7 @@
             <div class="demo-pointer" data-demo-job="@demo.JobId">
                 <RadzenButton Text="See a finished example" Icon="play_circle" ButtonStyle="ButtonStyle.Light"
                               Click="@(() => OnOpenDemo.InvokeAsync(demo.JobId))" />
-                <RadzenText class="demo-pointer-sub" Text="@demoOrigin.Description" />
+                <p class="demo-pointer-sub">@demoOrigin.Description</p>
             </div>
         }
 
@@ -85,7 +85,7 @@
         {
             <div class="upload-progress">
                 <RadzenProgressBar Value="@_uploadPercent" ShowValue="false" AriaLabel="Upload progress" />
-                <RadzenText class="upload-progress-text" Text="@UploadProgressText" />
+                <p class="upload-progress-text">@UploadProgressText</p>
             </div>
         }
         @if (_uploadError is not null)

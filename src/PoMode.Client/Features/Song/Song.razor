@@ -75,8 +75,7 @@ else
         }
         @if (_preview is { } preview && preview.Confidence > 0 && !_status.Stage.IsTerminal())
         {
-            <RadzenText class="preview-line"
-                        Text="@($"First look: likely {preview.TonicName}, ~{preview.TempoBpm:0} BPM — the full analysis is refining this…")" />
+            <p class="preview-line">@($"First look: likely {preview.TonicName}, ~{preview.TempoBpm:0} BPM — the full analysis is refining this…")</p>
         }
         @if (_status.Stage == JobStage.Complete && _visual is null)
         {

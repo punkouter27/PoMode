@@ -121,7 +121,7 @@
 }
 
 .song-canvas-section ::deep .canvas-wrap {
-    margin: 0.2rem 0;
+    margin: 0;
 }
 
 .song-canvas-section ::deep .analysis-canvas {

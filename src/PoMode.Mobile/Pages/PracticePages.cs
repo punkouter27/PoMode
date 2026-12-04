@@ -875,7 +875,7 @@ public sealed class PracticePage : ContentPage, IDisposable
             Ui.Text("A drone on the home note and a click to keep time. They keep playing with the screen locked, with play/pause and tempo on the lock screen."),
             Ui.Field("Drone note", root),
             Ui.Field("Drone", Ui.Toggle(_mixer.DroneOn, on => ApplyAsync(drone: on))),
-            Ui.Field("Click", Ui.Toggle(_mixer.ClickOn, on => ApplyAsync(click: on))),
+            Ui.Field("Metronome", Ui.Toggle(_mixer.ClickOn, on => ApplyAsync(click: on))),
             Ui.Row(bpm, bpmLabel),
             Ui.Row(
                 Ui.Secondary("−5", () => Nudge(-5)),

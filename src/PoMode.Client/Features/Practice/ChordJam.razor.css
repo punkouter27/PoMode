@@ -138,11 +138,23 @@
     font-size: var(--pm-text-sm);
 }
 
+.jam-strum {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
+}
+
+.jam-slots-label {
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+}
+
 .jam-slots {
     display: flex;
     gap: 0.2rem;
     list-style: none;
-    margin: 0 0 0 auto;
+    margin: 0;
     padding: 0;
 }
 
@@ -287,8 +299,26 @@
 
 /* The sliders that shape the next song: label, slider, reading per row, two columns of rows where
    the card is wide enough, one on a phone. */
-.jam-settings {
+.jam-settings-wrap {
     margin: var(--pm-space-2) 0 0;
+}
+
+/* Folded, the fieldset was an empty bordered box under a floating "+ Song settings"; folded it is
+   now just the disclosure, and the box appears once there is something in it. */
+.jam-settings-wrap ::deep .rz-fieldset.jam-settings:has(.rz-state-collapsed) {
+    border-color: transparent;
+    padding-block: 0;
+    min-height: 0;
+}
+
+.jam-settings-wrap ::deep .rz-fieldset.jam-settings:has(.rz-state-collapsed) .rz-fieldset-legend {
+    margin-inline-start: -0.75rem;
+    margin-block-end: 0;
+}
+
+.jam-settings-wrap ::deep .rz-fieldset-legend button {
+    color: var(--pm-accent);
+    font-weight: 600;
 }
 
 .jam-presets {

@@ -191,7 +191,7 @@ public sealed class ToneMixer
     {
         (true, true) => string.Create(CultureInfo.InvariantCulture, $"Drone {ScaleModes.NoteName(DroneRoot)} · {Bpm:0} BPM"),
         (true, false) => $"Drone {ScaleModes.NoteName(DroneRoot)}",
-        (false, true) => string.Create(CultureInfo.InvariantCulture, $"Click {Bpm:0} BPM · {BeatsPerBar}/4"),
+        (false, true) => string.Create(CultureInfo.InvariantCulture, $"Metronome {Bpm:0} BPM · {BeatsPerBar}/4"),
         _ => "Paused",
     };
 

@@ -31,7 +31,7 @@
 
 .fingerprint-text {
     margin: 0;
-    line-height: 1.6;
+    line-height: 1.5;
     color: var(--pm-fg);
     max-width: 80ch;
 }

@@ -25,11 +25,9 @@
                         var noteName = modeNotes[n];
                         var isRoot = n == 0;
                         var isChar = n > 0 && IsCharacteristicNote(modeItem.Mode, noteName);
-                        <span class="note-token @(isRoot ? "root-token" : (isChar ? "char-token" : ""))" title="@(isRoot ? "Mode Root Note" : (isChar ? "Characteristic Color Tone" : "Scale Note"))">@noteName</span>
-                        if (n < modeNotes.Length - 1)
-                        {
-                            <span class="note-dot">·</span>
-                        }
+                        @* Each note keeps its dot, so a wrapped line never starts with a stray "·". *@
+                        <span class="note-pair"><span class="note-token @(isRoot ? "root-token" : (isChar ? "char-token" : ""))" title="@(isRoot ? "Mode Root Note" : (isChar ? "Characteristic Color Tone" : "Scale Note"))">@noteName</span>@if (n < modeNotes.Length - 1)
+                        {<span class="note-dot">·</span>}</span>
                     }
                 </span>
                 <span class="compact-mode-desc">@modeItem.Mood</span>

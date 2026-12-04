@@ -117,6 +117,8 @@
 
         @* What the next New song is made from. Folded away by default: the jam plays without it, and the
            defaults make a simple song. *@
+        @* Wrapped so this file's styles reach the fieldset Radzen renders. *@
+        <div class="jam-settings-wrap">
         <RadzenFieldset AllowCollapse="true" Collapsed="true" Text="Song settings" class="jam-settings" id="jam-settings">
             <div class="jam-presets">
                 <RadzenDropDown TValue="string" Data="@PresetNames" Value="@_preset" Change="@(value => ApplyPresetAsync((string?)value))"
@@ -155,6 +157,7 @@
                               Click="@(() => SetSettingsAsync(new ChordJamSettings()))" id="jam-settings-defaults" />
             </div>
         </RadzenFieldset>
+        </div>
 
         <h3 class="jam-title" aria-live="polite"><span class="jam-key">@jam.Key</span> @Length(jam)@if (jam.Capo > 0)
             {
@@ -235,12 +238,16 @@
                             {
                                 <span class="jam-bass" title="The bass line under this section">Bass: @bassLine.ToLowerInvariant()</span>
                             }
-                            <ol class="jam-slots" aria-label="@PatternLabel(section.Pattern)">
-                                @foreach (var slot in section.Pattern)
-                                {
-                                    <li class="jam-slot @(slot == '-' ? "rest" : "")" aria-hidden="true">@SlotGlyph(slot)</li>
-                                }
-                            </ol>
+                            @* The arrows alone read as stray buttons; the word says what they are. *@
+                            <span class="jam-strum">
+                                <span class="jam-slots-label" aria-hidden="true">Strum</span>
+                                <ol class="jam-slots" aria-label="@PatternLabel(section.Pattern)">
+                                    @foreach (var slot in section.Pattern)
+                                    {
+                                        <li class="jam-slot @(slot == '-' ? "rest" : "")" aria-hidden="true">@SlotGlyph(slot)</li>
+                                    }
+                                </ol>
+                            </span>
                         </header>
                         <ol class="jam-chords" data-chord-count="@section.Chords.Count">
                             @for (var i = 0; i < section.Chords.Count; i++)

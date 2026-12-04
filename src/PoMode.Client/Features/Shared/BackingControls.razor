@@ -19,15 +19,16 @@
                                     class="backing-dd backing-mode" id="mode-select" aria-labelledby="mode-label" />
         </div>
     }
-    @* "Parent key" rather than "Key" or "Tonic": the value is the parent key, and the chords are rooted
-       on the mode's own note inside it (Dorian in D is E Dorian). "Key D" beside "Mode Dorian" read as
-       D Dorian while E Dorian played. *@
+    @* The Mode Lab picks a "Parent key": its lesson is nine modes read from one key's notes, so the
+       value is the parent and each card is rooted on its own degree of it. Practice picks the "Key"
+       the mode starts on (E with Dorian is E Dorian): there, "Parent key D" beside "Mode Dorian" read
+       as D Dorian while E Dorian played. Either way the page is handed the parent. *@
     <div class="backing-field">
         <span class="pm-label backing-label" id="key-label"
-              title="The major key whose notes the mode uses; the mode starts on its own degree of it">Parent key</span>
+              title="@(KeyIsModeRoot ? "The note the mode starts on" : "The major key whose notes the mode uses; the mode starts on its own degree of it")">@(KeyIsModeRoot ? "Key" : "Parent key")</span>
         <RadzenDropDown TValue="int" Data="@TonicOptions" TextProperty="Name" ValueProperty="PitchClass"
-                        Value="@Tonic" Disabled="@Disabled"
-                        Change="@(value => TonicChanged.InvokeAsync((int)value))"
+                        Value="@(KeyIsModeRoot ? (Tonic + ScaleModes.ModeDegreeOffset(Mode)) % 12 : Tonic)" Disabled="@Disabled"
+                        Change="@(value => TonicChanged.InvokeAsync(KeyIsModeRoot ? ScaleModes.ParentTonic((int)value, Mode) : (int)value))"
                         class="backing-dd backing-key" id="tonic-select" aria-labelledby="key-label" />
     </div>
     @if (Between is not null)
@@ -99,6 +100,10 @@
     /// <summary>Practice picks its mode here; the Mode Lab picks it from the card strip instead.</summary>
     [Parameter] public bool ShowMode { get; set; }
     [Parameter] public ScaleMode Mode { get; set; }
+
+    /// <summary>The key dropdown shows and picks the mode's own root (Practice) rather than the parent
+    /// key (the Mode Lab). <see cref="Tonic"/> stays the parent key either way.</summary>
+    [Parameter] public bool KeyIsModeRoot { get; set; }
     [Parameter] public EventCallback<ScaleMode> ModeChanged { get; set; }
 
     [Parameter] public bool Disabled { get; set; }

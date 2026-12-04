@@ -99,6 +99,10 @@ public partial class Practice
     private double _takeSec;
     private double _elapsedSec;
     private bool _previewing;
+
+    /// <summary>Nothing has been played or sung on this visit yet, so the plot is still empty and
+    /// carries a line saying what it will show.</summary>
+    private bool _plotUntouched = true;
     private bool _reviewing;
     private bool _sending;
     private string? _error;
@@ -202,8 +206,12 @@ public partial class Practice
     /// </remarks>
     private string? SignatureIdFor(ScaleMode mode) => _progressions.SignatureFor(mode)?.Id;
 
+    /// <summary>The key shown is the mode's own root, so a new mode keeps it: E Dorian to E Lydian, not
+    /// to G Lydian, which is what keeping the parent key would play.</summary>
     private async Task OnModePickedAsync(ScaleMode mode)
     {
+        var root = (_tonic + ScaleModes.ModeDegreeOffset(_mode)) % 12;
+        _tonic = ScaleModes.ParentTonic(root, mode);
         _mode = mode;
         await OnModeChangedAsync();
     }
@@ -400,6 +408,7 @@ public partial class Practice
         await _player.InvokeVoidAsync(
             "play", Array.Empty<NoteEvent>(), _melody.BackingNotes, LoopSeconds, _selfRef);
         _previewing = true;
+        _plotUntouched = false;
     }
 
     // ---- Take ----
@@ -410,6 +419,7 @@ public partial class Practice
         {
             return;
         }
+        _plotUntouched = false;
         _state = TakeState.CountingIn;
         _error = null;
         try

@@ -18,7 +18,7 @@
 <div class="mixer" @ref="_root">
     @if (_status is "unavailable")
     {
-        <RadzenText class="mixer-note" Text="Stem audio is not available for this job." />
+        <p class="mixer-note">Stem audio is not available for this job.</p>
         @* Every load failure lands in this branch, so its Retry lives here too. *@
         @if (_loadError is not null)
         {
@@ -72,12 +72,16 @@
             @* Hearing the click against the track is the fastest way to judge whether the detected
                tempo is right, so the metronome sits with the sources rather than behind a disclosure. *@
             <RadzenButton Click="@(() => SetMetronomeAsync(!_metronomeOn))"
-                          Disabled="@(Loading || _beatBpm <= 0)" Icon="timer" Size="ButtonSize.Small"
+                          Disabled="@(Loading || _beatBpm <= 0)" Size="ButtonSize.Small"
                           ButtonStyle="@(_metronomeOn ? ButtonStyle.Primary : ButtonStyle.Light)"
                           Variant="@(_metronomeOn ? Variant.Flat : Variant.Filled)"
                           Shade="@(_metronomeOn ? Shade.Lighter : Shade.Default)"
                           aria-pressed="@(_metronomeOn ? "true" : "false")"
-                          Text="@($"Click · {BpmReadout}")" title="@MetronomeTitle" class="mixer-click" />
+                          title="@MetronomeTitle" class="mixer-click">
+                @* The tempo readout drops on a phone, where the half-width button would wrap it; the
+                   header carries the tempo there. *@
+                <RadzenIcon Icon="timer" /><span>Metronome</span><span class="mixer-click-bpm"> · @BpmReadout</span>
+            </RadzenButton>
 
             @* Practising one chorus: the section under the playhead comes round until this is pressed
                again or the playhead is put somewhere else. Only offered when the song has sections. *@
@@ -100,7 +104,7 @@
             {
                 <span class="mixer-pulse-dot" aria-hidden="true"></span>
             }
-            <RadzenText class="mixer-note" Text="@StatusText" />
+            <p class="mixer-note">@StatusText</p>
         </div>
         @* The bar's room stays when it goes, so the page under the player does not jump up the moment
            the stems finish loading. *@
@@ -266,7 +270,7 @@
     }
 
     private string MetronomeTitle => _beatBpm > 0
-        ? $"Click at {_beatBpm:0} BPM"
+        ? $"Metronome: a click on every beat at {_beatBpm:0} BPM"
         : "No beat grid available for this job";
 
     /// <summary>

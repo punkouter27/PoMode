@@ -82,6 +82,11 @@
     }
 }
 
+/* The demo / take chip sits a space away from the song's name, like the runs and offline chips. */
+.library-grid ::deep td.col-song .origin-badge {
+    margin-left: 0.35rem;
+}
+
 .library-key-missing {
     color: var(--pm-fg-muted);
     font-style: italic;

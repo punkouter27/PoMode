@@ -40,7 +40,7 @@
                             Text="Sing any melody over these chords and the analyzer tells you which mode it turned out to be in. Nothing is scored." />
 
                 @* The same backing row as the Mode Lab's, so the two pages cannot drift on range or wording. *@
-                <BackingControls ShowMode="true" Mode="_mode" ModeChanged="OnModePickedAsync"
+                <BackingControls ShowMode="true" KeyIsModeRoot="true" Mode="_mode" ModeChanged="OnModePickedAsync"
                                  Tonic="_tonic" TonicChanged="OnTonicPickedAsync"
                                  ProgressionId="@_progressionId" ProgressionIdChanged="OnProgressionPickedAsync"
                                  Progressions="_progressions"
@@ -98,6 +98,10 @@
                         <canvas class="take-plot" @ref="_plotCanvas" aria-hidden="true" data-testid="practice-plot"></canvas>
                         <span class="take-plot-legend">chord tones · your line</span>
                         <span class="vibrato-readout" data-vibrato-readout data-testid="practice-vibrato-readout"></span>
+                        @if (_plotUntouched)
+                        {
+                            <span class="take-plot-hint">Press “Sing over them” and sing anything: your line is drawn here over the chord tones.</span>
+                        }
                     </div>
 
                     @if (_state is TakeState.Idle)
@@ -141,13 +145,13 @@
                         @* A beat to sing against, not only chord changes: it plays under the preview, the take and
                            the playback, and can be flipped while any of them runs. *@
                         @* Tinted rather than solid when on, as the mixer's click is, so it does not outshout Sing. *@
-                        <RadzenButton Text="Click" Icon="av_timer"
+                        <RadzenButton Text="Metronome" Icon="av_timer"
                                       ButtonStyle="@(_click ? ButtonStyle.Primary : ButtonStyle.Light)"
                                       Variant="@(_click ? Variant.Flat : Variant.Filled)"
                                       Shade="@(_click ? Shade.Lighter : Shade.Default)"
                                       aria-pressed="@(_click ? "true" : "false")" Click="@ToggleClickAsync"
                                       id="practice-click" class="take-click"
-                                      title="@(_click ? $"Clicking every beat at {_bpm:0} BPM" : "No click, chords only")" />
+                                      title="@(_click ? $"Metronome on: a click on every beat at {_bpm:0} BPM" : "Metronome off: chords only")" />
                     </div>
 
                     @if (_error is { } error)
@@ -181,7 +185,7 @@
                     <SingerCard Voice="singer" Id="practice-singer" />
                 </RadzenCard>
             }
-            <TakeHistory History="_history" OnDeleted="OnTakeDeletedAsync" />
+            <TakeHistory History="_history" OnDeleted="OnTakeDeletedAsync" OnSing="@(() => OnTabChangedAsync(0))" />
         </RadzenTabsItem>
         <RadzenTabsItem Text="Guitar jam">
             @* Practice for the hands rather than the voice: open guitar chords that sound richer than they are to

@@ -12,6 +12,7 @@
 }
 
 .preview-line {
+    margin: 0;
     color: var(--pm-fg-muted);
     font-style: italic;
 }

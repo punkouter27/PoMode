@@ -1,8 +1,16 @@
-.settings,
-::deep .settings.rz-card {
-    max-width: 52rem;
-    margin: 0 auto;
+.settings-page ::deep .rz-card.settings {
     padding: 0.9rem 1.25rem;
+}
+
+.settings-page ::deep .rz-card.settings > h1 {
+    margin-bottom: var(--pm-space-1);
+}
+
+/* Both columns of a desktop fit 1440x900 with nothing below the fold. */
+@media (min-width: 1024px) {
+    .settings-page ::deep .rz-card.settings {
+        padding-block: 0.6rem;
+    }
 }
 
 .settings-section {
@@ -87,9 +95,21 @@
     margin-top: var(--pm-space-2);
 }
 
+/* On a phone a switch sits at the end of its own name's row, the hint under both, the way phone
+   settings read; the name used to take the whole line and leave the switch alone under it. */
 @media (max-width: 640px) {
     .settings-name {
+        flex: 1 1 0;
+    }
+
+    .settings-row .settings-hint:not(.settings-initials) {
         flex-basis: 100%;
+    }
+
+    /* A model picker still gets the whole width under its name. */
+    ::deep .settings-select {
+        flex-basis: 100%;
+        max-width: none;
     }
 
     .settings-keys {
@@ -135,6 +155,11 @@
         flex-basis: 10rem;
     }
 
+    /* A name that is a whole sentence takes the row it needs instead of wrapping in the name column. */
+    .settings-name--long {
+        flex: 0 1 auto;
+    }
+
     .settings-row .settings-hint {
         flex: 1 1 14rem;
         min-width: 0;
@@ -148,3 +173,10 @@
     overflow-wrap: anywhere;
 }
 
+
+/* Keyboard shortcuts mean nothing on a touch-only device. */
+@media (hover: none) and (pointer: coarse) {
+    .settings-shortcuts {
+        display: none;
+    }
+}

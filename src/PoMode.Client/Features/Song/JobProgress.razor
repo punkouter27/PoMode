@@ -25,8 +25,7 @@
     @* Only while nothing has started: the first stage push means the wait is over. *@
     @if (QueueAhead is > 0 and var ahead && Status.Stage == JobStage.Uploaded)
     {
-        <RadzenText class="current-step" data-queue-ahead="@ahead" role="status"
-                    Text="@($"Waiting: {ahead} {(ahead == 1 ? "analysis" : "analyses")} ahead of yours.")" />
+        <p class="current-step" data-queue-ahead="@ahead" role="status">@($"Waiting: {ahead} {(ahead == 1 ? "analysis" : "analyses")} ahead of yours.")</p>
     }
     @* What the active stage is doing, in one line; the list below already says which step it is and
        how long it has taken. *@
@@ -34,7 +33,7 @@
     {
         <div class="current-step-wrap" role="status">
             <span class="active-pulse" aria-hidden="true"></span>
-            <RadzenText class="current-step" Text="@detail" />
+            <p class="current-step">@detail</p>
         </div>
     }
     @* data-stage-chime names the key the stage chimes are voiced in: the first-look tonic once it

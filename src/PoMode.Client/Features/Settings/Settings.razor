@@ -18,6 +18,8 @@
 @* Every optional choice in one place, each already at the value that works best, so the pages
    people actually use (the library, the lab, Practice) carry only what they act on. Nothing here is
    needed to use the app; it is where a preference goes once someone has one. *@
+@* Wrapped so this file's styles reach the card Radzen renders. *@
+<div class="settings-page">
 <RadzenCard class="settings">
     <RadzenText TextStyle="TextStyle.H5" TagName="TagName.H1" Text="Settings" />
 
@@ -136,7 +138,7 @@
                 <section class="settings-section" aria-labelledby="settings-notify">
                     <h2 class="pm-label" id="settings-notify">Notifications</h2>
                     <div class="settings-row">
-                        <label class="settings-name" for="push-toggle">Notify me when an analysis finishes</label>
+                        <label class="settings-name settings-name--long" for="push-toggle">Notify me when an analysis finishes</label>
                         <RadzenSwitch Value="@(_pushState == "on")" Change="@(_ => TogglePushAsync())" Name="push-toggle"
                                       Disabled="@(_pushState == "blocked" || _pushBusy)" data-push-state="@_pushState" />
                     </div>
@@ -183,7 +185,7 @@
                 </div>
             </section>
 
-            <section class="settings-section" aria-labelledby="settings-keys" id="shortcuts">
+            <section class="settings-section settings-shortcuts" aria-labelledby="settings-keys" id="shortcuts">
                 <h2 class="pm-label" id="settings-keys">Keyboard shortcuts</h2>
                 <dl class="settings-keys">
                     <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Jump anywhere: a page, a song, a setting</dd>
@@ -216,6 +218,7 @@
         </div>
     </div>
 </RadzenCard>
+</div>
 
 @code {
     private IJSObjectReference? _prefsJs;
