@@ -8,7 +8,6 @@ namespace PoMode.Api.Features.Analysis;
 /// write is mirrored to blob storage and reads fall back to it when the local file is gone.</summary>
 public sealed class JobStore(IConfiguration configuration, TimeProvider time, JobBlobStorage? blobs = null)
 {
-    // Shared with BatchStore so both stores persist with the same shape.
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     // The API and worker share one process, so an in-process, per-job lock is sufficient to stop
@@ -337,14 +336,7 @@ public sealed class JobStore(IConfiguration configuration, TimeProvider time, Jo
         {
             return false;
         }
-        var bytes = await blobs.TryDownloadAsync(jobId, fileName, ct);
-        if (bytes is null)
-        {
-            return false;
-        }
-        Directory.CreateDirectory(JobDir(jobId));
-        await File.WriteAllBytesAsync(path, bytes, ct);
-        return true;
+        return await blobs.TryDownloadToFileAsync(jobId, fileName, path, ct);
     }
 
     public int PurgeOlderThan(TimeSpan maxAge)
@@ -469,12 +461,10 @@ public sealed class JobStore(IConfiguration configuration, TimeProvider time, Jo
         }
         var purgedJobId = Path.GetFileName(dir);
         blobs?.DeleteJobBlobs(purgedJobId);
-        // The per-job lock has no job left to guard — drop it, or the dictionary grows
-        // by one semaphore per job for the process lifetime.
-        if (_locks.TryRemove(purgedJobId, out var gate))
-        {
-            gate.Dispose();
-        }
+        // The per-job lock has no job left to guard — drop it from the map so the dictionary does
+        // not grow unbounded. Do not call Dispose() here: an in-flight reader may still hold a
+        // reference to the semaphore, and SemaphoreSlim allocates no OS handle unless AvailableWaitHandle is touched.
+        _locks.TryRemove(purgedJobId, out _);
         return true;
     }
 }

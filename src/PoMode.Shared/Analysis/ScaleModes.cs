@@ -195,6 +195,10 @@ public static class ScaleModes
         return result;
     }
 
+    /// <summary>Names a mode on its own root within a parent key ("E Dorian" in the key of D).</summary>
+    public static string ModeNameOnRoot(int parentTonic, ScaleMode mode)
+        => $"{NoteName((parentTonic + ModeDegreeOffset(mode)) % 12, parentTonic)} {DisplayName(mode.ToString())}";
+
     /// <summary>Fractional MIDI number of a frequency (A4 = 440 Hz = 69) — the one converter,
     /// shared by the pitch tracker and the chroma extractor.</summary>
     public static double MidiFromFrequency(double frequencyHz)

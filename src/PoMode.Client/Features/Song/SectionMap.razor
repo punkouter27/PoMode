@@ -12,12 +12,9 @@
     {
         <p class="section-map-text">@structure.Explanation</p>
         <div class="section-map-body">
-            @* The ripple layer over the matrix: light spreading from a boundary the playhead crosses
-               into a new key signature, one ring per step around the circle of fifths. *@
             <div class="section-map-frame">
                 <canvas @ref="_matrix" class="section-map-matrix" role="img"
                         aria-label="@($"Similarity of every bar's harmony to every other bar, {structure.Novelty.Count} bars, with the section boundaries marked")"></canvas>
-                <canvas @ref="_caustics" class="section-map-caustics" aria-hidden="true"></canvas>
             </div>
             <canvas @ref="_novelty" class="section-map-novelty" aria-hidden="true"></canvas>
         </div>
@@ -47,7 +44,6 @@
     private string _state = "loading";
     private ElementReference _matrix;
     private ElementReference _novelty;
-    private ElementReference _caustics;
     private IJSObjectReference? _module;
     private bool _drawn;
 
@@ -91,7 +87,7 @@
         try
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/player/section-map.js");
-            await _module.InvokeAsync<bool>("init", _matrix, _novelty, _structure, PlayheadSource, _caustics, _tonic);
+            await _module.InvokeAsync<bool>("init", _matrix, _novelty, _structure, PlayheadSource, _tonic);
         }
         catch (JSDisconnectedException)
         {

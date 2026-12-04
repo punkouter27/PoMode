@@ -113,26 +113,8 @@
                     }
                     else
                     {
-                    @* Ranked by sound: the same songs as the table under it, drawn as distance from the
-                       words (sound-space.js). Each disc is a link and a label; pointing at a disc or a
-                       row lights both, and lets the song be heard from where its disc sits. *@
-                    @if (SoundSpace is { } space)
-                    {
-                        <div class="sound-space" @ref="_soundSpaceEl" data-sound-space="@space.Count"
-                             role="group" aria-label="@($"Songs that sound like {_query.Description}, nearest first")">
-                            <canvas class="sound-space-canvas" aria-hidden="true"></canvas>
-                            @foreach (var (entry, score) in space)
-                            {
-                                <a class="sound-disc" href="@($"/song/{entry.JobId}")" data-job="@entry.JobId"
-                                   data-similarity="@score.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)"
-                                   title="@($"{entry.FileName} · {score:0.00}")"
-                                   aria-label="@($"{entry.FileName}, sound match {score:0.00}")"></a>
-                            }
-                        </div>
-                    }
                     <RadzenDataGrid Data="@Filtered" TItem="LibraryEntryDto" AllowSorting="true" Density="Density.Compact"
-                            AllowPaging="true" PageSize="@PageSize" PagerHorizontalAlign="HorizontalAlign.Center"
-                            RowRender="@MarkRow">
+                            AllowPaging="true" PageSize="@PageSize" PagerHorizontalAlign="HorizontalAlign.Center">
                 <Columns>
                     @* A tick per row rather than a toggle button beside an Open button: two ticked rows
                        are the comparison, and the song name itself is the way in. *@
@@ -306,6 +288,9 @@
     /// <summary>What a row is called in the box, the count and the heading.</summary>
     [Parameter] public string Noun { get; set; } = "song";
 
+    /// <summary>Optional pre-fetched library entries from Home.razor to avoid a duplicate GET on page load.</summary>
+    [Parameter] public List<LibraryEntryDto>? InitialEntries { get; set; }
+
     /// <summary>Raised with the job id once a row is deleted, so a page holding its own list of the
     /// same jobs can drop it too.</summary>
     [Parameter] public EventCallback<string> OnDeleted { get; set; }
@@ -465,12 +450,18 @@
 
     protected override async Task OnInitializedAsync()
     {
-        try
+        if (InitialEntries is not null && Only is null)
         {
-            await LoadAsync();
+            _entries = InitialEntries;
         }
-        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+        else
         {
+            try
+            {
+                await LoadAsync();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+            {
                 // A failed read is not an empty library. Setting the list to empty drew the same page as
                 // "you have no songs", which read as though the songs had been deleted. The card says what
                 // happened instead, and the ways to add a song above it keep working.
@@ -478,81 +469,16 @@
                 _entries = [];
                 return;
             }
-            // The search as it was left: "my Dorian songs" should not need typing again each visit.
-            if (Only is null && await Prefs.GetAsync(BrowserPrefs.LibraryFiltersKey, PrefsJsonContext.Default.LibraryFilters) is { } saved)
-            {
-                _query = LibraryQuery.Parse(saved.Search);
-            }
         }
-
-    /// <summary>The ranked songs the sound map draws, best first, while the table is showing a search
-    /// by sound rather than a match on names.</summary>
-    private List<(LibraryEntryDto Entry, double Score)>? SoundSpace
-    {
-        get
+        // The search as it was left: "my Dorian songs" should not need typing again each visit.
+        if (Only is null && await Prefs.GetAsync(BrowserPrefs.LibraryFiltersKey, PrefsJsonContext.Default.LibraryFilters) is { } saved)
         {
-            if (SoundMatches is not { } sound || Filtered.Count == 0 || Filtered.Any(_query.Matches))
-            {
-                return null;
-            }
-            var scores = sound.ToDictionary(m => m.JobId, m => m.Score);
-            List<(LibraryEntryDto Entry, double Score)> ranked = [.. Filtered.Where(e => scores.ContainsKey(e.JobId)).Select(e => (e, scores[e.JobId]))];
-            return ranked.Count > 0 ? ranked : null;
-        }
-    }
-
-    private ElementReference _soundSpaceEl;
-    private IJSObjectReference? _soundSpaceJs;
-
-    /// <summary>What the map was last drawn for, so it is redrawn only when the answer changes.</summary>
-    private string? _soundSpaceShown;
-
-    /// <summary>Each row names its song, so the map can light the row a disc stands for.</summary>
-    private static void MarkRow(RowRenderEventArgs<LibraryEntryDto> args)
-    {
-        if (args.Data is { } row)
-        {
-            args.Attributes["data-job"] = row.JobId;
-        }
-    }
-
-    private async Task SyncSoundSpaceAsync()
-    {
-        var space = SoundSpace;
-        var signature = space is null ? null
-            : string.Join(';', space.Select(m => $"{m.Entry.JobId}:{m.Score:0.000}"));
-        if (signature == _soundSpaceShown)
-        {
-            return;
-        }
-        _soundSpaceShown = signature;
-        try
-        {
-            _soundSpaceJs ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/player/sound-space.js");
-            if (space is null)
-            {
-                await _soundSpaceJs.InvokeVoidAsync("hide");
-            }
-            else
-            {
-                await _soundSpaceJs.InvokeVoidAsync("show", _soundSpaceEl, space.Select(m => new
-                {
-                    jobId = m.Entry.JobId,
-                    score = m.Score,
-                    tonic = m.Entry.TonicName,
-                    mode = m.Entry.PrimaryMode?.ToLowerInvariant() ?? "",
-                }).ToArray());
-            }
-        }
-        catch (JSException)
-        {
-            // The table is the same list; it stands without the map.
+            _query = LibraryQuery.Parse(saved.Search);
         }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await SyncSoundSpaceAsync();
         if (!firstRender)
         {
             return;
@@ -726,11 +652,6 @@
             if (_offlineJs is not null)
             {
                 await _offlineJs.DisposeAsync();
-            }
-            if (_soundSpaceJs is not null)
-            {
-                await _soundSpaceJs.InvokeVoidAsync("hide");
-                await _soundSpaceJs.DisposeAsync();
             }
         }
         catch (JSDisconnectedException)

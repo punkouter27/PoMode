@@ -50,6 +50,7 @@ public static class ExecutorNames
         ["ViterbiChordRecognizer"] = "Viterbi decoding",
         ["FakeChordRecognizer"] = "Placeholder chords",
         ["ModeLabBacking"] = "The backing you sang over",
+        ["GuitarJamBacking"] = "Guitar jam backing",
         ["DemoScore"] = "Written score",
         ["BeatThisBeatTracker"] = "Beat This!",
         ["DspBeatTracker"] = "Tempo estimator",

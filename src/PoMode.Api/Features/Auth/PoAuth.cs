@@ -86,7 +86,8 @@ public static class PoAuth
             var cookies = context.Request.Cookies;
             if (current != LegacyCookieName
                 && cookies.TryGetValue(LegacyCookieName, out var legacy)
-                && !cookies.ContainsKey(current))
+                && !cookies.ContainsKey(current)
+                && IsSafeCookieValue(legacy))
             {
                 context.Request.Headers.Cookie = $"{context.Request.Headers.Cookie}; {current}={legacy}";
                 var renamed = options.Cookie.Build(context);
@@ -96,4 +97,8 @@ public static class PoAuth
             }
             return next(context);
         });
+
+    private static bool IsSafeCookieValue(string value)
+        => value.Length is > 0 and <= 4096
+           && value.All(c => c is >= '!' and <= '~' and not ';' and not ',' and not '"' and not '\\');
 }

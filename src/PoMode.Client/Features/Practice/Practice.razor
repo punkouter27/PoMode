@@ -94,11 +94,7 @@
                        test against notes the server voiced, not an opinion about the mode. *@
                     @* Its room is held from the first render and given up only if the plot declines, so the buttons
                        and the history under it do not jump down when it comes up. *@
-                    @* Under the plot, the vibrato measured off the voice as moving dye: a held note leaves a smooth
-                       ribbon, a wide vibrato curls it. The readout is the measurement itself, filled in by the
-                       module while a take runs. *@
                     <div class="take-plot-wrap @(_plotChecked && !_plotOn ? "hidden" : "")">
-                        <canvas class="vibrato-fluid" @ref="_fluidCanvas" aria-hidden="true" data-testid="practice-vibrato-fluid"></canvas>
                         <canvas class="take-plot" @ref="_plotCanvas" aria-hidden="true" data-testid="practice-plot"></canvas>
                         <span class="take-plot-legend">chord tones · your line</span>
                         <span class="vibrato-readout" data-vibrato-readout data-testid="practice-vibrato-readout"></span>

@@ -75,12 +75,13 @@ public sealed class ClientDelegatedStemSeparator(
 
         var vocals = AudioDecoder.Decode(stems.VocalsPath);
         var mix = Stereo(AudioDecoder.Decode(context.InputPath), vocals.SampleRate);
-        var instrumental = new float[vocals.Samples.Length];
-        for (var i = 0; i < instrumental.Length; i++)
+        // Subtract in-place into vocals.Samples to avoid allocating a third full-song LOH array.
+        var samples = vocals.Samples;
+        for (var i = 0; i < samples.Length; i++)
         {
-            instrumental[i] = (i < mix.Length ? mix[i] : 0f) - vocals.Samples[i];
+            samples[i] = (i < mix.Length ? mix[i] : 0f) - samples[i];
         }
-        WavWriter.Write(Path.Combine(context.JobDir, "instrumental.wav"), new AudioBuffer(instrumental, vocals.SampleRate, 2));
+        WavWriter.Write(Path.Combine(context.JobDir, "instrumental.wav"), new AudioBuffer(samples, vocals.SampleRate, 2));
         logger.LogInformation("Job {JobId} received browser-separated vocals ({Seconds:0.0} s).",
             context.JobId, vocals.DurationSeconds);
     }
@@ -89,6 +90,10 @@ public sealed class ClientDelegatedStemSeparator(
     /// resampled on its own because the band-limited resampler takes one channel at a time.</summary>
     private static float[] Stereo(AudioBuffer mix, int sampleRate)
     {
+        if (mix.Channels == 2 && mix.SampleRate == sampleRate)
+        {
+            return mix.Samples;
+        }
         var frames = mix.Samples.Length / mix.Channels;
         var channels = new float[2][];
         for (var channel = 0; channel < 2; channel++)

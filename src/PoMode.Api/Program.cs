@@ -1,8 +1,10 @@
+using System.IO.Compression;
 using FluentValidation;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.StaticFiles;
 using PoMode.Api.Platform;
 using PoMode.Shared.Validation;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.StaticFiles;
 using PoMode.Api.Features.Account;
 using PoMode.Api.Features.Analysis;
 using PoMode.Api.Features.Auth;
@@ -48,8 +50,21 @@ builder.Services.AddScoped<IValidator<ModeLabDescriptionRequest>, ModeLabDescrip
 builder.Services.AddScoped<IValidator<ModalMelodyRequest>, ModalMelodyRequestValidator>();
 builder.Services.AddScoped<IValidator<InitialsRequest>, InitialsRequestValidator>();
 
+// Keep the global Kestrel body limit small so JSON endpoints cannot buffer 100 MB payloads in RAM;
+// audio upload routes explicitly raise the limit for their own requests.
 builder.WebHost.ConfigureKestrel(options =>
-    options.Limits.MaxRequestBodySize = AudioFormatValidator.MaxBytes);
+    options.Limits.MaxRequestBodySize = 2L * 1024 * 1024);
+
+// Compress JSON/text/MIDI API responses with Brotli/Gzip to reduce Azure F1 egress bandwidth.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["audio/midi"]);
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
 var secretSource = SecretsBootstrap.Configure(builder);
 builder.Services.AddSingleton(secretSource);
@@ -74,6 +89,9 @@ builder.Services.AddHttpClient();
 // Admission control for the two costly things here: queueing an analysis and running a language
 // model. Deliberately not global — see PoRateLimits.
 builder.Services.AddPoRateLimiting(builder.Configuration);
+// Configure a generous timeout for large ONNX model downloads (up to ~362 MB for RMVPE).
+builder.Services.AddHttpClient(nameof(ModelRegistry), client =>
+    client.Timeout = TimeSpan.FromMinutes(10));
 builder.Services.AddSingleton<ModelRegistry>();
 builder.Services.AddSingleton<HardwareProbe>();
 builder.Services.AddSingleton<DiagnosticsService>();
@@ -94,9 +112,11 @@ builder.Services.AddSingleton<IStemSeparator, OnnxStemSeparator>();
 // After HTDemucs on purpose: same rank, so registration order keeps HTDemucs the default.
 builder.Services.AddSingleton<IStemSeparator, MdxStemSeparator>();
 builder.Services.AddSingleton<IStemSeparator, ClientDelegatedStemSeparator>();
+// FakeStemSeparator stays registered in Production for mobile on Azure, reruns, and jam takes where
+// no server ONNX separator or browser WebGPU client is present (failed browser separation still fails
+// the job rather than falling back mid-run).
 builder.Services.AddSingleton<IStemSeparator, FakeStemSeparator>();
-// The two fakes exist for the API and browser suites (Test and Development), which pick them by name;
-// Production never lists them.
+// The pitch and chord fakes exist only for Development and Test suites; Production never lists them.
 var withFakes = !builder.Environment.IsProduction();
 // RMVPE and Basic Pitch share a rank (both local models), so registration order decides the default:
 // RMVPE first, on the accuracy numbers in test-reports/model-accuracy.html. Basic Pitch still transcribes the backing stem.
@@ -222,22 +242,22 @@ if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Test"))
     app.UseHsts();
 }
 // On every response, static files included. Script files and modules come from this origin only
-// (script-src-elem): every browser runtime (onnxruntime, WebLLM, Essentia) is pinned in ModelCatalog and
+// (script-src-elem): every browser runtime (onnxruntime, WebLLM) is pinned in ModelCatalog and
 // served from /web-runtime, and index.html has no inline <script>. script-src-attr allows inline event
-// attributes because Radzen renders them (onclick="Radzen.togglePopup(this, '<id>')", with ids that no
-// hash could cover). 'unsafe-eval' is for Essentia's Emscripten bindings, which build functions with
-// new Function (it also covers WebAssembly compilation); blob: is for model workers. script-src is the
-// fallback for a browser without the CSP Level 3 directives, so it has to allow all of the above.
+// attributes because Radzen renders them (onclick="Radzen.togglePopup(this, '<id>')").
+// 'wasm-unsafe-eval' covers WebAssembly compilation (Blazor WASM, onnxruntime-web); blob: is for model workers.
 // The commit this build came from (PoPlatform.Commit), so a deploy can prove which build is
 // answering: CI checks /health/live for X-Commit equal to the pushed sha.
 var commit = PoPlatform.Commit;
 const string ContentSecurityPolicy =
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; script-src-elem 'self' blob:; script-src-attr 'unsafe-inline'; "
-    + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; script-src-elem 'self' blob:; script-src-attr 'unsafe-inline'; "
+    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; "
+    + "connect-src 'self' ws: wss: https: blob: data:; form-action 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 // Scalar's Development UI boots from an inline <script>, so /scalar relaxes script-src-elem only in Dev/Test.
 const string ScalarDevContentSecurityPolicy =
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; script-src-elem 'self' 'unsafe-inline' blob:; script-src-attr 'unsafe-inline'; "
-    + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; script-src-elem 'self' 'unsafe-inline' blob:; script-src-attr 'unsafe-inline'; "
+    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; "
+    + "connect-src 'self' ws: wss: https: blob: data:; form-action 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 var allowScalarUi = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Test");
 app.Use((context, next) =>
 {
@@ -248,8 +268,10 @@ app.Use((context, next) =>
         ? ScalarDevContentSecurityPolicy
         : ContentSecurityPolicy;
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = "camera=(), geolocation=(), payment=()";
     return next();
 });
+app.UseResponseCompression();
 app.UseBlazorFrameworkFiles();
 // .webmanifest is not in every ASP.NET Core content-type table, and a manifest served as
 // application/octet-stream is ignored by the browser without an error anyone would notice — the app
@@ -281,8 +303,7 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseLegacySessionCookie();
 app.UseAuthentication();
 app.UseAuthorization();
-// After authentication on purpose: the limiter partitions by signed-in user where there is one, and
-// before that runs every authenticated caller would share their address's bucket.
+// Partitioned by client IP (see PoRateLimits); placed after auth so unauthenticated noise is rejected first.
 app.UseRateLimiter();
 
 // The API reference is a development aid; Production does not advertise its surface.

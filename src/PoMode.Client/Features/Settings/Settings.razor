@@ -85,26 +85,9 @@
                     <span class="settings-hint">Light or dark follows your device's setting.</span>
                 </div>
                 <div class="settings-row">
-                    <span class="settings-name" id="fx-label">Effects</span>
-                    <RadzenSelectBar TValue="string" Value="@_fxLevel" Change="@(value => SetFxLevelAsync(value))"
-                                     Size="ButtonSize.Small" aria-labelledby="fx-label" class="settings-control">
-                        <Items>
-                            <RadzenSelectBarItem Text="Full" Value="@("full")" />
-                            <RadzenSelectBarItem Text="Subtle" Value="@("subtle")" />
-                            <RadzenSelectBarItem Text="Off" Value="@("off")" />
-                        </Items>
-                    </RadzenSelectBar>
-                    <span class="settings-hint">
-                        @if (_fxFollowsSystem)
-                        {
-                            <text>Following your system's motion setting.</text>
-                        }
-                        else
-                        {
-                            <RadzenButton Text="Follow my system instead" ButtonStyle="ButtonStyle.Primary" Variant="Variant.Text" Size="ButtonSize.ExtraSmall"
-                                          Click="@(() => SetFxLevelAsync("system"))" />
-                        }
-                    </span>
+                    <label class="settings-name" for="fx-motion">Motion</label>
+                    <RadzenSwitch Value="@(_fxLevel != "off")" Change="@(on => SetFxLevelAsync(on ? "full" : "off"))" id="fx-motion-toggle" Name="fx-motion" />
+                    <span class="settings-hint">Timeline animations and transitions.</span>
                 </div>
                 <div class="settings-row">
                     <label class="settings-name" for="fx-sound">Interface sounds</label>
@@ -242,7 +225,6 @@
     private List<InterpreterChoice>? _interpreters;
     private string? _interpreter;
     private string _fxLevel = "full";
-    private bool _fxFollowsSystem = true;
     private bool _soundOn = true;
     private bool _spatialOn;
     private string _pushState = "unavailable";
@@ -389,7 +371,6 @@
         }
         _fxLevel = await _prefsJs.InvokeAsync<string>("level");
         _soundOn = !await _prefsJs.InvokeAsync<bool>("muted");
-        _fxFollowsSystem = !await _prefsJs.InvokeAsync<bool>("isExplicit");
         _spatialOn = await _prefsJs.InvokeAsync<bool>("spatial");
     }
 

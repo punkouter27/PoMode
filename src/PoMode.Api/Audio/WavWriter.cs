@@ -11,11 +11,16 @@ public static class WavWriter
 {
     public static void Write(string path, AudioBuffer buffer)
     {
+        using var stream = File.Create(path);
+        Write(stream, buffer);
+    }
+
+    public static void Write(Stream stream, AudioBuffer buffer)
+    {
         var dataSize = buffer.Samples.Length * 2; // PCM16
         var blockAlign = (short)(buffer.Channels * 2);
 
-        using var stream = File.Create(path);
-        using var writer = new BinaryWriter(stream);
+        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write("RIFF"u8);
         writer.Write(36 + dataSize);
         writer.Write("WAVE"u8);
@@ -46,5 +51,19 @@ public static class WavWriter
         {
             stream.Write(block, 0, offset);
         }
+    }
+
+    /// <summary>Encodes stereo planar buffers directly into an in-memory PCM16 WAV byte array.</summary>
+    public static byte[] EncodeStereo(float[] left, float[] right, int sampleRate)
+    {
+        var interleaved = new float[left.Length * 2];
+        for (var i = 0; i < left.Length; i++)
+        {
+            interleaved[i * 2] = left[i];
+            interleaved[(i * 2) + 1] = right[i];
+        }
+        using var stream = new MemoryStream(44 + (interleaved.Length * 2));
+        Write(stream, new AudioBuffer(interleaved, sampleRate, 2));
+        return stream.ToArray();
     }
 }

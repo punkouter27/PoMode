@@ -216,9 +216,7 @@
             </section>
         }
 
-        @* The board holds one canvas over every box: string-glow.js vibrates the strings of whichever chord
-           is sounding on it, so the page holds one GPU context however long the song. *@
-        <div class="jam-board" @ref="_board">
+        <div class="jam-board">
             <div class="jam-sections">
                 @for (var p = 0; p < jam.Sections.Count; p++)
                 {

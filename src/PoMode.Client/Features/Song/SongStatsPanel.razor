@@ -64,28 +64,18 @@
 }
 
 @code {
-    /// <summary>The drawers' shape: the one the analysis view's "Why this mode?" opens in.</summary>
-    private static SideDialogOptions Drawer => new()
-    {
-        Position = DialogPosition.Right,
-        ShowMask = false,
-        CloseDialogOnOverlayClick = true,
-        Width = "min(30rem, 100vw)",
-        CssClass = "pm-drawer",
-    };
-
     private async Task OpenNumbersAsync()
     {
         if (Stats is { } stats)
         {
             await Dialogs.OpenSideAsync<DrawerContent>("The numbers behind it",
-                new Dictionary<string, object?> { [nameof(DrawerContent.Content)] = Numbers(stats) }, Drawer);
+                new Dictionary<string, object?> { [nameof(DrawerContent.Content)] = Numbers(stats) }, DrawerContent.Options);
         }
     }
 
     private async Task OpenShapesAsync()
         => await Dialogs.OpenSideAsync<ChordShapes>("Play the chords",
-            new Dictionary<string, object?> { [nameof(ChordShapes.JobId)] = JobId }, Drawer);
+            new Dictionary<string, object?> { [nameof(ChordShapes.JobId)] = JobId }, DrawerContent.Options);
 
     private RenderFragment Numbers(SongStats stats) => @<div class="song-stats-grid">
             <div class="stat-box">

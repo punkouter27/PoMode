@@ -32,14 +32,22 @@ builder.Services.AddScoped<IValidator<ModeLabDescriptionForm>, ModeLabDescriptio
 builder.Services.AddScoped<IValidator<ChordJamPresetForm>, ChordJamPresetFormValidator>();
 builder.Services.AddScoped<IValidator<AudioFileChoice>, AudioFileChoiceValidator>();
 builder.Services.AddScoped<IValidator<PoMode.Shared.Account.InitialsRequest>, InitialsRequestValidator>();
-builder.Services.AddScoped<DevFakeUserHandler>();
 // Same-origin, so the session cookie rides on every request with no header to add; the same is true
-// of the JS modules' fetch() calls and the browser's own uploads.
-builder.Services.AddScoped(sp =>
+// of the JS modules' fetch() calls and the browser's own uploads. DevFakeUserHandler is wired only
+// outside Production.
+if (builder.HostEnvironment.IsDevelopment() || builder.HostEnvironment.IsEnvironment("Test"))
 {
-    var handler = sp.GetRequiredService<DevFakeUserHandler>();
-    handler.InnerHandler = new HttpClientHandler();
-    return new HttpClient(handler) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
-});
+    builder.Services.AddScoped<DevFakeUserHandler>();
+    builder.Services.AddScoped(sp =>
+    {
+        var handler = sp.GetRequiredService<DevFakeUserHandler>();
+        handler.InnerHandler = new HttpClientHandler();
+        return new HttpClient(handler) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
+    });
+}
+else
+{
+    builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+}
 
 await builder.Build().RunAsync();

@@ -73,6 +73,8 @@ public static class PushEndpoints
     {
         if (!Uri.TryCreate(subscription.Endpoint, UriKind.Absolute, out var endpoint)
             || endpoint.Scheme != Uri.UriSchemeHttps
+            || !endpoint.IsDefaultPort
+            || !string.IsNullOrEmpty(endpoint.UserInfo)
             || !PushServiceHosts.Any(host => endpoint.Host == host || endpoint.Host.EndsWith("." + host, StringComparison.Ordinal)))
         {
             return "The endpoint is not a recognised browser push service.";

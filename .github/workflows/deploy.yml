@@ -6,11 +6,8 @@ name: Build & Deploy
 #
 # Repo variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (GitHub OIDC sign-in),
 #                 AZURE_WEBAPP_NAME, AZURE_RESOURCE_GROUP (what is deployed, where).
-# Optional hooks: scripts/ci-package.ps1 -PublishDir   adds files to the package
-#                 scripts/pre-deploy.ps1 -BaseUrl      prepares the live site before deploy
-#                 (hooks get $env:APP, $env:RG and $env:BASE_URL)
 # Layout it relies on: one *.slnx at the root, global.json, src/*.Api/*.csproj, tests/*.Unit/*.csproj,
-# tests/*.Integration/*.csproj (Testcontainers needs Docker, which ubuntu-latest has).
+# tests/*.Integration/*.csproj.
 
 on:
   push:
@@ -42,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # the build stamp reads git history
+          fetch-depth: 1   # PoBuildStamp only reads HEAD's commit timestamp
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -56,10 +53,6 @@ jobs:
 
       - name: Check formatting
         run: dotnet format *.slnx --verify-no-changes
-
-      - name: Lint Python (ruff)
-        if: hashFiles('ruff.toml') != ''
-        run: pipx run ruff check .
 
       - name: Build
         run: dotnet build *.slnx -c Release
@@ -105,11 +98,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-mobile-${{ runner.os }}-${{ hashFiles('src/PoMode.Mobile/*.csproj', 'src/PoMode.Shared/*.csproj', 'src/PoMode.ApiClient/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-mobile-${{ runner.os }}-
 
       - uses: actions/setup-java@v5
         with:

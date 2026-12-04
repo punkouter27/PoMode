@@ -154,7 +154,7 @@ public static class Notes
     public static double Hz(double midi) => 440.0 * Math.Pow(2, (midi - 69) / 12.0);
 
     public static string ModeName(int parentTonic, ScaleMode mode)
-        => $"{ScaleModes.NoteName((parentTonic + ScaleModes.ModeDegreeOffset(mode)) % 12, parentTonic)} {ScaleModes.DisplayName(mode.ToString())}";
+        => ScaleModes.ModeNameOnRoot(parentTonic, mode);
 }
 
 /// <summary>

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PoMode.Api.Features.Analysis;
 using PoMode.Api.Features.Push;
@@ -35,9 +34,7 @@ public sealed class DiagnosticsService(
     private static readonly TimeSpan ProbeBudget = TimeSpan.FromSeconds(1.5);
 
     /// <summary>The build stamp (UTC yyMMdd) from the one BuildVersion assembly metadata key.</summary>
-    public static string BuildVersion { get; } =
-        typeof(DiagnosticsService).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == "BuildVersion")?.Value ?? "dev";
+    public static string BuildVersion => PoPlatform.Version;
 
     /// <summary>The report /health and /api/diag answer with: built at most once a minute
     /// (<see cref="DiagReportCache"/>), so the live probes run once however often the page is loaded.</summary>

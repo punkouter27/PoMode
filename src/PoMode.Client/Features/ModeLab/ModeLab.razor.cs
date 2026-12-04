@@ -91,9 +91,9 @@ public partial class ModeLab
             }
             await SyncSfxPaletteAsync();
         }
-        catch (JSDisconnectedException)
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
         {
-            // Navigated away mid-render.
+            // Navigated away or module failed to load (e.g. server restarting): keep the lab usable.
         }
     }
 

@@ -17,7 +17,7 @@ public static class ModeNames
     /// them did not.
     /// </remarks>
     public static string OnRoot(int parentTonic, ScaleMode mode)
-        => $"{ScaleModes.NoteName((parentTonic + ScaleModes.ModeDegreeOffset(mode)) % 12, parentTonic)} {ScaleModes.DisplayName(mode.ToString())}";
+        => ScaleModes.ModeNameOnRoot(parentTonic, mode);
 
     public static string CssClass(ScaleMode mode) => mode switch
     {

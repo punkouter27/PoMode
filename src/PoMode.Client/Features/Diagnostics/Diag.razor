@@ -29,7 +29,7 @@
     else
     {
         <div class="po-diag__banner po-diag__banner--@Tone(_report.Status)" role="status" data-testid="diag-banner">
-            <strong>@Headline(_report)</strong>
+            <strong>@_report.Headline()</strong>
             <span>Version v@(_report.Version) · @_report.Environment · checked at @_report.CheckedAt.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) in @Ms(_report.CheckedMs)</span>
         </div>
 
@@ -128,24 +128,6 @@
         "Off" => "off",
         _ => "bad",
     };
-
-    private static string Headline(DiagReportDto report)
-    {
-        var down = report.Checks.Where(c => c.Status == "Unhealthy").Select(c => c.Label).ToList();
-        if (down.Count > 0 || report.Status == "Unhealthy")
-        {
-            return down.Count > 0 ? $"Not working: {string.Join(", ", down)}" : "Not working";
-        }
-
-        // "Off" rows are switched off on purpose: they are not a fault and never change the headline.
-        var degraded = report.Checks.Count(c => c.Status == "Degraded");
-        return degraded switch
-        {
-            0 => "Everything is working",
-            1 => "Working, with 1 thing degraded",
-            _ => $"Working, with {degraded} things degraded",
-        };
-    }
 
     private static string Ms(double ms) => ms < 1 ? "<1 ms" : string.Create(CultureInfo.InvariantCulture, $"{ms:N0} ms");
 }

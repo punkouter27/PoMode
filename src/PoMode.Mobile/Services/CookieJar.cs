@@ -3,8 +3,8 @@ using System.Net;
 namespace PoMode.Mobile.Services;
 
 /// <summary>
-/// Keeps the API's session cookie (the Debug guest sign-in) in SecureStorage, so it survives an
-/// app restart and a background geofence wake-up. Bearer sign-ins don't use it.
+/// Persists the API's guest session cookie in SecureStorage so the collection survives app restarts
+/// and background upload wake-ups.
 /// </summary>
 public sealed class CookieJar(CookieContainer cookies, MobileConfig config)
 {

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using PoMode.Api.Features.Analysis;
 using tusdotnet;
 
 namespace PoMode.Api.Features.Uploads;
@@ -15,6 +17,7 @@ public static class ResumableUploadEndpoints
         app.MapTus(ResumableUploads.Route,
                 context => context.RequestServices.GetRequiredService<ResumableUploads>().ConfigureAsync(context))
             .RequireAuthorization()
+            .WithMetadata(new RequestSizeLimitAttribute(AudioFormatValidator.MaxBytes))
             .WithTags("Uploads")
             .ExcludeFromDescription();
         return app;

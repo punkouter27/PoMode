@@ -141,6 +141,11 @@ public static class TempoEstimator
             return new BeatGrid(Fallback.Bpm, 0.0, Fallback.Confidence);
         }
         var estimate = EstimateFromEnvelope(envelope, minBpm, maxBpm);
+        return EstimateGridFromEnvelope(envelope, estimate);
+    }
+
+    private static BeatGrid EstimateGridFromEnvelope(OnsetEnvelope envelope, TempoEstimate estimate)
+    {
         if (estimate.Confidence <= 0)
         {
             return new BeatGrid(estimate.Bpm, 0.0, estimate.Confidence);
@@ -392,7 +397,7 @@ public static class TempoEstimator
             return EmptyMap;
         }
 
-        var grid = EstimateGrid(buffer, minBpm, maxBpm);
+        var grid = EstimateGridFromEnvelope(envelope, estimate);
         var (detrended, frameCount, frameRate) = envelope;
 
         var beatFrames = frameRate * 60.0 / estimate.Bpm;

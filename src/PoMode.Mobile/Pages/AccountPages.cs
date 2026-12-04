@@ -97,13 +97,15 @@ public sealed class SettingsPage : ContentPage
                     continue;
                 }
 
-                List<string> names = ["Auto", .. stage.Executors.Where(e => e.Available).Select(e => e.Name)];
+                List<ExecutorOptionDto> available = [.. stage.Executors.Where(e => e.Available && e.Kind != ExecutorKind.Browser)];
+                List<string> labels = ["Auto", .. available.Select(e => ExecutorNames.Rated(e.Name))];
+                List<string> values = ["", .. available.Select(e => e.Name)];
                 string key = $"pomode_exec_{stage.Stage}";
                 string current = Preferences.Default.Get(key, "");
-                Picker picker = new() { ItemsSource = names, SelectedIndex = Math.Max(0, names.IndexOf(current)), WidthRequest = 190 };
+                Picker picker = new() { ItemsSource = labels, SelectedIndex = Math.Max(0, values.IndexOf(current)), WidthRequest = 190 };
                 picker.SelectedIndexChanged += (_, _) =>
-                    Preferences.Default.Set(key, picker.SelectedIndex <= 0 ? "" : names[picker.SelectedIndex]);
-                _stack.Add(Ui.Field(stage.Stage, picker));
+                    Preferences.Default.Set(key, picker.SelectedIndex <= 0 ? "" : values[picker.SelectedIndex]);
+                _stack.Add(Ui.Field(StageNames.Label(stage.Stage), picker));
             }
         }
         catch (HttpRequestException)
@@ -182,7 +184,7 @@ public sealed class DiagPage : ContentPage
             return;
         }
 
-        _stack.Add(Ui.Card(Ui.Stack(2, Ui.Text(Headline(report)), Ui.Colored($"{report.Status} · {report.Environment}", Colour(report.Status)),
+        _stack.Add(Ui.Card(Ui.Stack(2, Ui.Text(report.Headline()), Ui.Colored($"{report.Status} · {report.Environment}", Colour(report.Status)),
             Ui.Muted($"Version v{report.Version} · checked {report.CheckedAt.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture)}")), stripe: Colour(report.Status)));
         Group("API", report.Checks.Where(c => c.Group == "api"));
         Group("Data", report.Checks.Where(c => c.Group == "data"));
@@ -197,23 +199,6 @@ public sealed class DiagPage : ContentPage
             string latency = string.Create(CultureInfo.InvariantCulture, $" · {c.LatencyMs:0} ms");
             _stack.Add(Ui.Card(Ui.Stack(2, Ui.Text(c.Label), Ui.Colored($"{c.Status}{latency}", Colour(c.Status)), Ui.Muted(c.Purpose), Ui.Muted(c.Problem ?? c.Detail)), stripe: Colour(c.Status)));
         }
-    }
-
-    private static string Headline(DiagReportDto report)
-    {
-        var down = report.Checks.Where(c => c.Status == "Unhealthy").Select(c => c.Label).ToList();
-        if (down.Count > 0)
-        {
-            return $"Not working: {string.Join(", ", down)}";
-        }
-
-        var degraded = report.Checks.Count(c => c.Status == "Degraded");
-        return degraded switch
-        {
-            0 => "Everything is working",
-            1 => "Working, with 1 thing degraded",
-            _ => $"Working, with {degraded} things degraded",
-        };
     }
 
     private static Color Colour(string status) => status switch

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Numerics;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -33,12 +34,12 @@ namespace PoMode.Api.Features.ChordRecognition;
 public sealed class ChordMiniChordRecognizer(ModelRegistry registry, ILogger<ChordMiniChordRecognizer> logger)
     : IChordRecognizer
 {
-    private const int SampleRate = 22050;
     private const int WindowFrames = 108;
     private const int WindowsPerRun = 16;
     private const int Bins = 144;
     private const int Classes = 170;
     private const int SmoothingFrames = 9;
+    private static readonly ConcurrentDictionary<string, CqtPlan> PlanCache = new(StringComparer.Ordinal);
 
     /// <summary>What a padded frame holds: the feature of silence, rather than a zero that reads as loud.</summary>
     private static readonly float Silence = MathF.Log(1e-6f);
@@ -61,14 +62,14 @@ public sealed class ChordMiniChordRecognizer(ModelRegistry registry, ILogger<Cho
         var modelPath = await registry.EnsureAsync(ModelCatalog.ChordMini, ct);
         var planPath = await registry.EnsureAsync(ModelCatalog.ChordMiniCqtPlan, ct);
         var audio = context.DecodePreferredAnalysisAudio();
-        return await Task.Run(() => Recognize(modelPath, planPath, audio, context.Beats, ct), ct);
+        var mono = context.DecodePreferredMono22050();
+        return await Task.Run(() => Recognize(modelPath, planPath, audio, mono, context.Beats, ct), ct);
     }
 
     private IReadOnlyList<ChordSpan> Recognize(
-        string modelPath, string planPath, AudioBuffer audio, IReadOnlyList<double>? beats, CancellationToken ct)
+        string modelPath, string planPath, AudioBuffer audio, float[] mono, IReadOnlyList<double>? beats, CancellationToken ct)
     {
-        var mono = AudioDecoder.ResampleBandLimited(AudioDecoder.ToMono(audio), SampleRate).Samples;
-        var plan = CqtPlan.Load(File.ReadAllBytes(planPath));
+        var plan = PlanCache.GetOrAdd(planPath, static p => CqtPlan.Load(File.ReadAllBytes(p)));
         var features = plan.LogMagnitude(mono);
         var frameCount = features.Length / Bins;
         var logits = Classify(modelPath, features, frameCount, ct);

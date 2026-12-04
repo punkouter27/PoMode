@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Http.Features;
 using PoMode.Api.Features.Analysis;
 using PoMode.Api.Features.Auth;
+using PoMode.Api.Infrastructure;
 using PoMode.Shared.Analysis;
 using PoMode.Shared.Validation;
 using tusdotnet.Models;
@@ -46,6 +48,9 @@ public sealed class ResumableUploads(JobStore jobs, TimeProvider time, ILogger<R
     public const string Route = "/api/uploads";
 
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
+    private const int MaxPendingPerOwner = 10;
+    private const long MaxStoreBytesHosted = 300L * 1024 * 1024;
+    private const long MaxStoreBytesLocal = 1024L * 1024 * 1024;
 
     private static readonly AudioFileChoiceValidator ChoiceValidator = new();
 
@@ -68,10 +73,15 @@ public sealed class ResumableUploads(JobStore jobs, TimeProvider time, ILogger<R
     /// <summary>Per request, because the store's id provider is scoped to the caller.</summary>
     public Task<DefaultTusConfiguration> ConfigureAsync(HttpContext context)
     {
-        var ids = new OwnerScopedFileIdProvider(PoUser.IdOf(context.User));
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        {
+            limit.MaxRequestBodySize = AudioFormatValidator.MaxBytes;
+        }
+        var ownerId = PoUser.IdOf(context.User);
+        var ids = new OwnerScopedFileIdProvider(ownerId);
         return Task.FromResult(new DefaultTusConfiguration
         {
-            Store = StoreFor(PoUser.IdOf(context.User)),
+            Store = StoreFor(ownerId),
             MaxAllowedUploadSizeInBytesLong = AudioFormatValidator.MaxBytes,
             Expiration = new SlidingExpiration(Lifetime),
             Events = new Events
@@ -108,6 +118,11 @@ public sealed class ResumableUploads(JobStore jobs, TimeProvider time, ILogger<R
                              is { IsValid: false } invalid)
                     {
                         creating.FailRequest(invalid.Errors[0].ErrorMessage);
+                    }
+                    else if (ExceedsPendingBudget(ownerId, creating.UploadLength))
+                    {
+                        creating.FailRequest(HttpStatusCode.TooManyRequests,
+                            "Too many uploads are already in progress. Finish or wait for earlier uploads to expire.");
                     }
                     return Task.CompletedTask;
                 },
@@ -223,14 +238,51 @@ public sealed class ResumableUploads(JobStore jobs, TimeProvider time, ILogger<R
         return removed;
     }
 
-    /// <summary>The client's name for the file, reduced to a bare file name. It becomes the library
-    /// row's title and supplies the stored input's extension, so no directory part may survive.</summary>
+    /// <summary>Prevents a caller from exhausting disk with unfinalized tus uploads.</summary>
+    private bool ExceedsPendingBudget(string? ownerId, long incomingBytes)
+    {
+        if (!Directory.Exists(RootPath))
+        {
+            return false;
+        }
+        var maxStore = EnvironmentDetector.IsAzureHosted() ? MaxStoreBytesHosted : MaxStoreBytesLocal;
+        var ownerPrefix = ownerId is null ? null : OwnerScopedFileIdProvider.PrefixFor(ownerId);
+        var ownerCount = 0;
+        long totalBytes = incomingBytes;
+        foreach (var file in new DirectoryInfo(RootPath).EnumerateFiles())
+        {
+            totalBytes += file.Length;
+            if (ownerPrefix is not null
+                && !file.Name.Contains('.', StringComparison.Ordinal)
+                && file.Name.StartsWith(ownerPrefix, StringComparison.Ordinal))
+            {
+                ownerCount++;
+            }
+            if (ownerCount >= MaxPendingPerOwner || totalBytes > maxStore)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>The client's name for the file, reduced to a bare, valid file name. It becomes the
+    /// library row's title and supplies the stored input's extension, so no directory part, invalid
+    /// filesystem character, or .tmp collision may survive.</summary>
     private static string SafeFileName(string? raw)
     {
         var name = Path.GetFileName((raw ?? "").Replace('\\', '/').Trim());
+        foreach (var invalid in Path.GetInvalidFileNameChars())
+        {
+            name = name.Replace(invalid, '_');
+        }
         if (name.Length == 0)
         {
             return "upload";
+        }
+        if (string.Equals(Path.GetExtension(name), ".tmp", StringComparison.OrdinalIgnoreCase))
+        {
+            name += ".audio";
         }
         return name.Length > 200 ? name[^200..] : name;
     }

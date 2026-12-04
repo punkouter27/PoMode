@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Fails when a test suite holds more tests than its cap: 100 Unit, 50 Integration, 25 E2EAPI,
-    25 E2EUI (CLAUDE.md, "Test suites are capped").
+    25 E2EUI (AGENTS.md, "Test tiers").
 
 .DESCRIPTION
     Counts the way the runner counts: `dotnet test --list-tests`, so every InlineData row is a test.

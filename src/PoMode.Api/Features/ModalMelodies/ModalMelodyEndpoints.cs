@@ -105,13 +105,19 @@ public static class ModalMelodyEndpoints
         .WithName("ExportModalMelodyWavGet")
         .WithSummary("Synthesizes and exports the generated modal melody and chords as a 44.1kHz 16-bit PCM WAV file (GET).");
 
-        group.MapPost("/analyze", async (
+        group.MapPost("/analyze", async Task<Results<Ok<JobStatusDto>, ValidationProblem>> (
             HttpContext context,
             ModalMelodyRequest request,
+            IValidator<ModalMelodyRequest> validator,
             ModalMelodyGenerator generator,
             AnalysisIntake intake,
             CancellationToken ct) =>
         {
+            var validation = validator.Validate(request);
+            if (!validation.IsValid)
+            {
+                return TypedResults.ValidationProblem(validation.ToDictionary());
+            }
             var generated = generator.Generate(request);
             var duration = generated.Chords.Count > 0 ? generated.Chords[^1].EndSec : 8.0;
             var wavBytes = ModalWavSynthesizer.Synthesize(
@@ -207,6 +213,7 @@ public static class ModalMelodyEndpoints
         .RequireAuthorization()
         .RequireRateLimiting(PoRateLimits.UploadPolicy)
         .AddEndpointFilter<QueueCapacityFilter>()
+        .WithMetadata(new RequestSizeLimitAttribute(AudioFormatValidator.MaxBytes))
         .DisableAntiforgery()
         .WithName("AnalyzeHumTake")
         .WithSummary("Stores a sung/hummed take recorded over a Mode Lab progression and queues it for analysis against that progression's chords.");

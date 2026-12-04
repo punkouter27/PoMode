@@ -2,7 +2,7 @@ using PoMode.Api.Features.Auth;
 
 namespace PoMode.Api.Features.Analysis;
 
-/// <summary>Job and batch ids are 32 lowercase hex chars and are concatenated into file paths,
+/// <summary>Job ids are 32 lowercase hex chars and are concatenated into file paths,
 /// so validity is a security boundary, not a formality.</summary>
 public static class JobId
 {
@@ -23,10 +23,6 @@ public sealed class JobAccessFilter : IEndpointFilter
     {
         var http = context.HttpContext;
         var route = http.Request.RouteValues;
-        if (route.TryGetValue("batchId", out var batchId) && !JobId.IsValid(batchId as string))
-        {
-            return TypedResults.NotFound();
-        }
         if (route.TryGetValue("jobId", out var raw))
         {
             if (raw is not string jobId || !JobId.IsValid(jobId))

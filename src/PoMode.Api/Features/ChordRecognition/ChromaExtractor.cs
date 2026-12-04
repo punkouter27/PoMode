@@ -33,12 +33,36 @@ public static class ChromaExtractor
     /// <summary>The chromagram's fixed analysis rate, and the resample target.</summary>
     public const int TargetSampleRate = 22050;
 
+    private readonly record struct BinMapping(int Bin, int LowerPc, int UpperPc, double LowerWeight, double UpperWeight);
+
     /// <summary>Computes a chroma vector for one frame of samples. All-zero input yields an all-zero vector.</summary>
     public static float[] Frame(ReadOnlySpan<float> samples, int sampleRate, double tuningOffsetCents = 0.0)
-        => Frame(samples, sampleRate, new Complex[samples.Length], HannWindow(samples.Length), tuningOffsetCents);
+        => Frame(samples, new Complex[samples.Length], Fft.HannWindow(samples.Length),
+            BuildBinMappings(samples.Length, sampleRate, tuningOffsetCents));
+
+    private static BinMapping[] BuildBinMappings(int n, int sampleRate, double tuningOffsetCents)
+    {
+        var nyquist = sampleRate / 2.0;
+        var halfN = n / 2;
+        var mappings = new List<BinMapping>();
+        var tuningSemitones = tuningOffsetCents / 100.0;
+        for (var bin = 1; bin < halfN; bin++)
+        {
+            var frequency = bin * sampleRate / (double)n;
+            if (frequency < MinFrequencyHz || frequency > MaxFrequencyHz || frequency >= nyquist)
+            {
+                continue;
+            }
+            var midi = PoMode.Shared.Analysis.ScaleModes.MidiFromFrequency(frequency) - tuningSemitones;
+            var lower = (int)Math.Floor(midi);
+            var fraction = midi - lower;
+            mappings.Add(new BinMapping(bin, PitchClass(lower), PitchClass(lower + 1), 1.0 - fraction, fraction));
+        }
+        return [.. mappings];
+    }
 
     private static float[] Frame(
-        ReadOnlySpan<float> samples, int sampleRate, Complex[] buffer, double[] hannWindow, double tuningOffsetCents)
+        ReadOnlySpan<float> samples, Complex[] buffer, double[] hannWindow, BinMapping[] binMappings)
     {
         var n = samples.Length;
         for (var i = 0; i < n; i++)
@@ -49,32 +73,11 @@ public static class ChromaExtractor
         Fft.Transform(buffer);
 
         var chroma = new double[PitchClasses];
-        var nyquist = sampleRate / 2.0;
-        var halfN = n / 2;
-        for (var bin = 1; bin < halfN; bin++)
+        foreach (var mapping in binMappings)
         {
-            var frequency = bin * sampleRate / (double)n;
-            if (frequency < MinFrequencyHz || frequency > MaxFrequencyHz || frequency >= nyquist)
-            {
-                continue;
-            }
-
-            // Log-frequency (constant-Q-style) mapping: place the bin at its fractional semitone
-            // position and split its magnitude linearly between the two neighbouring semitones. A
-            // bin sitting between two semitones then contributes to both instead of being rounded
-            // wholesale into whichever is nearer — the rounding was what turned bass-register
-            // spectral smear into confident wrong pitch classes.
-            // Subtracting the recording's offset moves the semitone grid onto the notes actually
-            // played. Without it a song a few cents flat leaks energy into the neighbouring pitch
-            // class on every single bin, which is exactly the smear the triangular split exists to
-            // avoid.
-            var midi = PoMode.Shared.Analysis.ScaleModes.MidiFromFrequency(frequency)
-                - (tuningOffsetCents / 100.0);
-            var lower = (int)Math.Floor(midi);
-            var fraction = midi - lower;
-            var magnitude = buffer[bin].Magnitude;
-            chroma[PitchClass(lower)] += magnitude * (1 - fraction);
-            chroma[PitchClass(lower + 1)] += magnitude * fraction;
+            var magnitude = buffer[mapping.Bin].Magnitude;
+            chroma[mapping.LowerPc] += magnitude * mapping.LowerWeight;
+            chroma[mapping.UpperPc] += magnitude * mapping.UpperWeight;
         }
 
         var normSquared = 0.0;
@@ -96,17 +99,6 @@ public static class ChromaExtractor
     }
 
     private static int PitchClass(int midi) => ((midi % PitchClasses) + PitchClasses) % PitchClasses;
-
-    /// <summary>Hann window coefficients for an <paramref name="n"/>-sample frame.</summary>
-    private static double[] HannWindow(int n)
-    {
-        var window = new double[n];
-        for (var i = 0; i < n; i++)
-        {
-            window[i] = n > 1 ? 0.5 - (0.5 * Math.Cos(2 * Math.PI * i / (n - 1))) : 1.0;
-        }
-        return window;
-    }
 
     /// <summary>
     /// Computes a chroma vector every <paramref name="hopSize"/> samples across the whole buffer,
@@ -132,7 +124,8 @@ public static class ChromaExtractor
         var frames = new List<float[]>();
         var windowed = new float[windowSize];
         var fftBuffer = new Complex[windowSize];
-        var hannWindow = HannWindow(windowSize);
+        var hannWindow = Fft.HannWindow(windowSize);
+        var binMappings = BuildBinMappings(windowSize, mono.SampleRate, tuningOffsetCents);
         for (var start = 0; start < samples.Length; start += hopSize)
         {
             var available = Math.Min(windowSize, samples.Length - start);
@@ -141,7 +134,7 @@ public static class ChromaExtractor
             {
                 Array.Clear(windowed, available, windowSize - available);
             }
-            frames.Add(Frame(windowed, mono.SampleRate, fftBuffer, hannWindow, tuningOffsetCents));
+            frames.Add(Frame(windowed, fftBuffer, hannWindow, binMappings));
         }
 
         var framesPerSecond = mono.SampleRate / (double)hopSize;

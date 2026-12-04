@@ -77,7 +77,6 @@ public partial class Practice
     private IJSObjectReference? _plot;
     private DotNetObjectReference<Practice>? _selfRef;
     private ElementReference _plotCanvas;
-    private ElementReference _fluidCanvas;
     private bool _plotOn;
     private bool _plotChecked;
 
@@ -697,7 +696,7 @@ public partial class Practice
         try
         {
             _plot ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/player/take-plot.js");
-            var on = await _plot.InvokeAsync<bool>("init", _plotCanvas, _fluidCanvas);
+            var on = await _plot.InvokeAsync<bool>("init", _plotCanvas);
             if (on != _plotOn || !_plotChecked)
             {
                 _plotOn = on;

@@ -67,6 +67,43 @@ public sealed class JobBlobStorage(
             .Select(file => MirrorFileAsync(jobId, Path.GetFileName(file), file, ct)));
     }
 
+    public async Task<bool> TryDownloadToFileAsync(string jobId, string fileName, string localPath, CancellationToken ct)
+    {
+        var container = await GetContainerAsync();
+        if (container is null)
+        {
+            return false;
+        }
+        var tempPath = localPath + ".tmp";
+        try
+        {
+            var dir = Path.GetDirectoryName(localPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            await container.GetBlobClient($"{jobId}/{fileName}").DownloadToAsync(tempPath, ct);
+            File.Move(tempPath, localPath, overwrite: true);
+            return true;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            try { File.Delete(tempPath); } catch (IOException) { }
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            try { File.Delete(tempPath); } catch (IOException) { }
+            throw;
+        }
+        catch (Exception ex)
+        {
+            try { File.Delete(tempPath); } catch (IOException) { }
+            logger.LogWarning(ex, "Could not download {File} for job {JobId} from blob storage.", fileName, jobId);
+            return false;
+        }
+    }
+
     public async Task<byte[]?> TryDownloadAsync(string jobId, string fileName, CancellationToken ct)
     {
         var container = await GetContainerAsync();

@@ -229,7 +229,8 @@ public static class AnalysisEndpoints
                 return TypedResults.NotFound();
             }
 
-            var maxBytes = (long)((duration + 1) * ClientStemRate * 2 * 2) + 1024;
+            var boundedDuration = Math.Min(duration, AudioDecoder.MaxDurationSeconds);
+            var maxBytes = Math.Min((long)((boundedDuration + 1) * ClientStemRate * 2 * 2) + 1024, 150L * 1024 * 1024);
             if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
             {
                 limit.MaxRequestBodySize = maxBytes;
@@ -241,7 +242,18 @@ public static class AnalysisEndpoints
             {
                 await using (var file = File.Create(uploadPath))
                 {
-                    await http.Request.Body.CopyToAsync(file, ct);
+                    var buffer = new byte[64 * 1024];
+                    long totalRead = 0;
+                    int bytesRead;
+                    while ((bytesRead = await http.Request.Body.ReadAsync(buffer, ct)) > 0)
+                    {
+                        totalRead += bytesRead;
+                        if (totalRead > maxBytes)
+                        {
+                            return TypedResults.BadRequest("The vocal stem exceeds the maximum allowed size.");
+                        }
+                        await file.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
+                    }
                 }
 
                 AudioBuffer vocals;

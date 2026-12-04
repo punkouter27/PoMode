@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using PoMode.Api.Audio;
@@ -22,7 +23,6 @@ namespace PoMode.Api.Features.BeatTracking;
 /// </summary>
 public sealed class BeatThisBeatTracker(ModelRegistry registry, ILogger<BeatThisBeatTracker> logger) : IBeatTracker
 {
-    private const int SampleRate = 22050;
     private const int FftSize = 1024;
     private const int Hop = 441;
     private const int MelBands = 128;
@@ -30,6 +30,10 @@ public sealed class BeatThisBeatTracker(ModelRegistry registry, ILogger<BeatThis
     private const int ChunkFrames = 1500;
     private const int BorderFrames = 6;
     private const float NoPrediction = -1000f;
+
+    // Sparse per-band filterbank layout cached per path (eliminates per-job disk reads and ~95% zero multiplies).
+    private readonly record struct MelBandWeights(int StartBin, float[] Weights);
+    private static readonly ConcurrentDictionary<string, MelBandWeights[]> FilterbankCache = new(StringComparer.Ordinal);
 
     public string Name => nameof(BeatThisBeatTracker);
     public ExecutionTier Tier => ExecutionTier.Local;
@@ -44,14 +48,13 @@ public sealed class BeatThisBeatTracker(ModelRegistry registry, ILogger<BeatThis
     {
         var modelPath = await registry.EnsureAsync(ModelCatalog.BeatThis, ct);
         var filterbankPath = await registry.EnsureAsync(ModelCatalog.BeatThisMelFilterbank, ct);
-        var audio = context.DecodePreferredAnalysisAudio();
-        return await Task.Run(() => Track(modelPath, filterbankPath, audio, ct), ct);
+        var samples = context.DecodePreferredMono22050();
+        return await Task.Run(() => Track(modelPath, filterbankPath, samples, ct), ct);
     }
 
-    private BeatTrackResult Track(string modelPath, string filterbankPath, AudioBuffer audio, CancellationToken ct)
+    private BeatTrackResult Track(string modelPath, string filterbankPath, float[] samples, CancellationToken ct)
     {
-        var samples = AudioDecoder.ResampleBandLimited(AudioDecoder.ToMono(audio), SampleRate).Samples;
-        var spect = LogMel(samples, LoadFilterbank(filterbankPath));
+        var spect = LogMel(samples, FilterbankCache.GetOrAdd(filterbankPath, LoadFilterbank));
         var frameCount = spect.Length / MelBands;
 
         using var options = new Microsoft.ML.OnnxRuntime.SessionOptions
@@ -119,39 +122,68 @@ public sealed class BeatThisBeatTracker(ModelRegistry registry, ILogger<BeatThis
     }
 
     /// <summary>Log-mel frames, row-major <c>[frames × 128]</c> — the model's input layout.</summary>
-    private static float[] LogMel(float[] samples, float[] filterbank)
+    private static float[] LogMel(float[] samples, MelBandWeights[] filterbank)
     {
         var spectrum = MelSpectrogram.StftMagnitudes(samples, FftSize, Hop, scale: 1.0 / Math.Sqrt(FftSize));
-        var bins = (FftSize / 2) + 1;
         var spect = new float[spectrum.Length * MelBands];
         Parallel.For(0, spectrum.Length, frame =>
         {
             var magnitudes = spectrum[frame];
+            var frameOffset = frame * MelBands;
             for (var band = 0; band < MelBands; band++)
             {
+                var (startBin, weights) = filterbank[band];
                 var sum = 0f;
-                for (var k = 0; k < bins; k++)
+                for (var i = 0; i < weights.Length; i++)
                 {
-                    sum += magnitudes[k] * filterbank[(k * MelBands) + band];
+                    sum += magnitudes[startBin + i] * weights[i];
                 }
-                spect[(frame * MelBands) + band] = MathF.Log(1f + (LogMultiplier * sum));
+                spect[frameOffset + band] = MathF.Log(1f + (LogMultiplier * sum));
             }
         });
         return spect;
     }
 
-    /// <summary>Raw little-endian float32, row-major <c>[513 × 128]</c>.</summary>
-    private static float[] LoadFilterbank(string path)
+    /// <summary>Raw little-endian float32, row-major <c>[513 × 128]</c>, compacted into contiguous non-zero slices per band.</summary>
+    private static MelBandWeights[] LoadFilterbank(string path)
     {
         var bytes = File.ReadAllBytes(path);
-        var expected = ((FftSize / 2) + 1) * MelBands;
+        var bins = (FftSize / 2) + 1;
+        var expected = bins * MelBands;
         if (bytes.Length != expected * sizeof(float))
         {
             throw new InvalidOperationException(
                 $"Beat This! filterbank at '{path}' is {bytes.Length} bytes; expected {expected * sizeof(float)}.");
         }
-        var filterbank = new float[expected];
-        Buffer.BlockCopy(bytes, 0, filterbank, 0, bytes.Length);
-        return filterbank;
+        var raw = new float[expected];
+        Buffer.BlockCopy(bytes, 0, raw, 0, bytes.Length);
+        var bands = new MelBandWeights[MelBands];
+        for (var band = 0; band < MelBands; band++)
+        {
+            var first = bins;
+            var last = -1;
+            for (var k = 0; k < bins; k++)
+            {
+                if (raw[(k * MelBands) + band] != 0f)
+                {
+                    if (first == bins) first = k;
+                    last = k;
+                }
+            }
+            if (last < first)
+            {
+                bands[band] = new MelBandWeights(0, []);
+            }
+            else
+            {
+                var weights = new float[last - first + 1];
+                for (var k = first; k <= last; k++)
+                {
+                    weights[k - first] = raw[(k * MelBands) + band];
+                }
+                bands[band] = new MelBandWeights(first, weights);
+            }
+        }
+        return bands;
     }
 }

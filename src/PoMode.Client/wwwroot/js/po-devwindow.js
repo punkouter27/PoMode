@@ -19,14 +19,21 @@
     pushError('Unhandled promise: ' + (e.reason && e.reason.message || e.reason));
   });
 
-  // Frame rate, sampled once a second. Stops while the tab is hidden (rAF does not run).
-  var frames = 0, last = performance.now();
+  // Frame rate is sampled ONLY while the developer window is actually open (no idle 60 FPS loop).
+  var frames = 0, last = 0, rafRunning = false;
   function tick(now) {
+    if (!devWin || devWin.closed) { rafRunning = false; stats.fps = 0; return; }
     frames++;
     if (now - last >= 1000) { stats.fps = Math.round(frames * 1000 / (now - last)); frames = 0; last = now; }
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+  function ensureFpsSampler() {
+    if (rafRunning) return;
+    rafRunning = true;
+    frames = 0;
+    last = performance.now();
+    requestAnimationFrame(tick);
+  }
 
   try {
     new PerformanceObserver(function (list) { stats.longTasks += list.getEntries().length; })
@@ -35,16 +42,26 @@
 
   // The Tab gesture fires once per page view. After that, Tab with nothing focused moves into
   // the page as usual, so a keyboard-only visitor is never trapped behind the dev window.
-  // A Blazor navigation (path change without a page load) re-arms it.
+  // Hook history navigation rather than polling location.pathname on a permanent timer.
   var tabUsed = false;
-  setInterval(function () {
-    if (location.pathname !== stats.lastRoute) { stats.lastRoute = location.pathname; stats.navigations++; tabUsed = false; }
-  }, 500);
+  function noteNavigation() {
+    if (location.pathname !== stats.lastRoute) {
+      stats.lastRoute = location.pathname;
+      stats.navigations++;
+      tabUsed = false;
+    }
+  }
+  var origPush = history.pushState;
+  var origReplace = history.replaceState;
+  history.pushState = function () { var r = origPush.apply(this, arguments); noteNavigation(); return r; };
+  history.replaceState = function () { var r = origReplace.apply(this, arguments); noteNavigation(); return r; };
+  window.addEventListener('popstate', noteNavigation);
 
   var devWin = null;
   function openDevWindow() {
-    if (devWin && !devWin.closed) { devWin.focus(); return true; }
+    if (devWin && !devWin.closed) { devWin.focus(); ensureFpsSampler(); return true; }
     devWin = window.open('/po-dev.html', 'po-dev', 'popup,width=560,height=820');
+    if (devWin) ensureFpsSampler();
     return !!devWin;
   }
   window.poOpenDevWindow = openDevWindow;

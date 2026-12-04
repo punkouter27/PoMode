@@ -84,7 +84,7 @@ public static class TuningEstimator
         var sumCos = 0.0;
         var sumWeight = 0.0;
 
-        var window = HannWindow(WindowSize);
+        var window = Fft.HannWindow(WindowSize);
         var fft = new Complex[WindowSize];
         var magnitudes = new double[(WindowSize / 2) + 1];
 
@@ -168,15 +168,5 @@ public static class TuningEstimator
         }
 
         return Math.Clamp(0.5 * (a - c) / denominator, -0.5, 0.5);
-    }
-
-    private static double[] HannWindow(int size)
-    {
-        var window = new double[size];
-        for (var i = 0; i < size; i++)
-        {
-            window[i] = 0.5 * (1 - Math.Cos(2 * Math.PI * i / (size - 1)));
-        }
-        return window;
     }
 }

@@ -35,9 +35,7 @@ public sealed partial class ChordJam
     private sealed record Step(int Form, int Box, int Line = -1, int Beats = 4);
     private List<Step> _timeline = [];
     private IJSObjectReference? _strum;
-    private IJSObjectReference? _glow;
     private DotNetObjectReference<ChordJam>? _self;
-    private ElementReference _board;
 
     /// <summary>The sliders as they stand, used for the next new song, and the ones each song heard this
     /// visit was made with, so saving one keeps what brings it back.</summary>
@@ -222,19 +220,6 @@ public sealed partial class ChordJam
             {
                 // The line is still lit; only the wipe is lost.
             }
-        }
-        if (_jam is null || _glow is not null)
-        {
-            return;
-        }
-        try
-        {
-            _glow = await JS.InvokeAsync<IJSObjectReference>("import", "./js/fx/string-glow.js");
-            await _glow.InvokeVoidAsync("attach", _board);
-        }
-        catch (JSException)
-        {
-            // The boxes and the sound stand without the moving strings.
         }
     }
 
@@ -778,11 +763,6 @@ public sealed partial class ChordJam
             {
                 await _strum.InvokeVoidAsync("dispose");
                 await _strum.DisposeAsync();
-            }
-            if (_glow is not null)
-            {
-                await _glow.InvokeVoidAsync("dispose");
-                await _glow.DisposeAsync();
             }
             if (_lyricFx is not null)
             {

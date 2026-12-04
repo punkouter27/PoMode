@@ -35,6 +35,15 @@ public sealed class JamTakeSeeder(JobStore store, TimeProvider time)
         {
             return "The tempo must be between 30 and 300 BPM.";
         }
+        if (string.IsNullOrWhiteSpace(song.Key) || song.Key.Length > 32
+            || song.Key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            return "The song's key is missing or invalid.";
+        }
+        if (song.Title is { Length: > 120 })
+        {
+            return "The song's title is too long.";
+        }
         if (song.Ending is null || song.Sections is not { Count: > 0 and <= MaxSections } || song.Form is not { Count: > 0 and <= MaxFormEntries })
         {
             return "The song has no sections or form to sing over.";

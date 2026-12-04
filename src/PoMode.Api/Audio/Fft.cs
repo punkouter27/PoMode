@@ -49,4 +49,15 @@ public static class Fft
             }
         }
     }
+
+    /// <summary>Symmetric Hann window coefficients for an <paramref name="n"/>-sample frame.</summary>
+    public static double[] HannWindow(int n)
+    {
+        var window = new double[n];
+        for (var i = 0; i < n; i++)
+        {
+            window[i] = n > 1 ? 0.5 - (0.5 * Math.Cos(2 * Math.PI * i / (n - 1))) : 1.0;
+        }
+        return window;
+    }
 }

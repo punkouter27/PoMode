@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using PoMode.Api.Features.ModalAnalysis;
 using PoMode.Api.Features.SongStatistics;
 using PoMode.Shared.Analysis;
 
@@ -42,10 +43,17 @@ public sealed partial class ModeLabDescriber(IEnumerable<ISongInterpreter> inter
         var words = text.ToLowerInvariant();
         var request = current;
         var changes = new List<string>();
-        var mode = Enum.GetValues<ScaleMode>().FirstOrDefault(m =>
-            Regex.IsMatch(words, $@"\b{Regex.Escape(ScaleModes.DisplayName(m.ToString()).ToLowerInvariant())}\b"));
-        var modeNamed = Enum.GetValues<ScaleMode>().Any(m =>
-            Regex.IsMatch(words, $@"\b{Regex.Escape(ScaleModes.DisplayName(m.ToString()).ToLowerInvariant())}\b"));
+        ScaleMode? matchedMode = null;
+        foreach (var candidate in Enum.GetValues<ScaleMode>())
+        {
+            if (Regex.IsMatch(words, $@"\b{Regex.Escape(ScaleModes.DisplayName(candidate.ToString()).ToLowerInvariant())}\b"))
+            {
+                matchedMode = candidate;
+                break;
+            }
+        }
+        var mode = matchedMode ?? default;
+        var modeNamed = matchedMode.HasValue;
         if (!modeNamed)
         {
             var steps = Count(words, "darker|sadder|moodier|gloomier") - Count(words, "brighter|happier|lighter|sunnier");
@@ -202,13 +210,7 @@ public sealed partial class ModeLabDescriber(IEnumerable<ISongInterpreter> inter
         => Regex.Count(text, $@"\b({alternatives})\b");
 
     private static int? PitchClassOf(string name)
-    {
-        string[] sharps = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
-        string[] flats = ["c", "db", "d", "eb", "e", "f", "gb", "g", "ab", "a", "bb", "b"];
-        var lower = name.Trim().ToLowerInvariant().Replace('♯', '#').Replace('♭', 'b');
-        var index = Array.IndexOf(sharps, lower);
-        return index >= 0 ? index : Array.IndexOf(flats, lower) is >= 0 and var flat ? flat : null;
-    }
+        => PitchNames.TryParseRoot(name.Trim(), out var pc) ? pc : null;
 
     [GeneratedRegex(@"\b(?:in|key of)\s+([a-g](?:#|b|♯|♭)?)(?![a-z])")]
     private static partial Regex KeyIn();

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using PoMode.Api.Features.Analysis;
 using PoMode.Api.Features.Auth;
 using PoMode.Api.Features.Push;
+using PoMode.Api.Platform;
 
 namespace PoMode.Api.Features.Account;
 
@@ -28,27 +29,35 @@ public static class AccountEndpoints
                 return TypedResults.NotFound();
             }
             var zipPath = Path.Combine(Path.GetTempPath(), $"pomode-export-{Guid.NewGuid():N}.zip");
-            await using (var zipFile = File.Create(zipPath))
-            await using (var zip = await ZipArchive.CreateAsync(zipFile, ZipArchiveMode.Create, leaveOpen: false, entryNameEncoding: null, ct))
+            try
             {
-                foreach (var state in await OwnedJobsAsync(store, owner, ct))
+                await using (var zipFile = File.Create(zipPath))
+                await using (var zip = await ZipArchive.CreateAsync(zipFile, ZipArchiveMode.Create, leaveOpen: false, entryNameEncoding: null, ct))
                 {
-                    var dir = store.JobDir(state.JobId);
-                    if (!Directory.Exists(dir))
+                    foreach (var state in await OwnedJobsAsync(store, owner, ct))
                     {
-                        continue;
-                    }
-                    var folder = $"{Path.GetFileNameWithoutExtension(SafeName(state.InputFileName))}-{state.JobId[..8]}";
-                    foreach (var file in Directory.EnumerateFiles(dir))
-                    {
-                        await zip.CreateEntryFromFileAsync(file, $"{folder}/{Path.GetFileName(file)}", CompressionLevel.Fastest, ct);
+                        var dir = store.JobDir(state.JobId);
+                        if (!Directory.Exists(dir))
+                        {
+                            continue;
+                        }
+                        var folder = $"{Path.GetFileNameWithoutExtension(SafeName(state.InputFileName))}-{state.JobId[..8]}";
+                        foreach (var file in Directory.EnumerateFiles(dir))
+                        {
+                            await zip.CreateEntryFromFileAsync(file, $"{folder}/{Path.GetFileName(file)}", CompressionLevel.Fastest, ct);
+                        }
                     }
                 }
+                var stream = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+                    FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+                return TypedResults.File(stream, "application/zip", $"pomode-library-{DateTime.UtcNow:yyyyMMdd}.zip");
             }
-            var stream = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
-                FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-            return TypedResults.File(stream, "application/zip", $"pomode-library-{DateTime.UtcNow:yyyyMMdd}.zip");
-        });
+            catch
+            {
+                try { File.Delete(zipPath); } catch (IOException) { }
+                throw;
+            }
+        }).RequireRateLimiting(PoRateLimits.UploadPolicy);
 
         // Deletes every job the caller owns (cancelling any still running) and their push
         // subscriptions. The demo ledger keeps their name, so an emptied library stays empty rather

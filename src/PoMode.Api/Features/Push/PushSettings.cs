@@ -19,7 +19,7 @@ public sealed record PushSettings(string? PublicKey, string? PrivateKey, string 
 
     /// <summary>The contact push services are given for this sender. Must be an https or mailto URI;
     /// the project page rather than a person's address, since it travels in every request header.</summary>
-    private const string DefaultSubject = "https://github.com/punkouter26/PoMode";
+    private const string DefaultSubject = "https://github.com/punkouter27/PoMode";
 
     public bool Available => PublicKey is not null && PrivateKey is not null;
 

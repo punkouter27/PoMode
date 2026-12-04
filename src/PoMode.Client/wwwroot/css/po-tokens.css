@@ -43,7 +43,6 @@
   --po-success-soft: #e3f4e9;
   --po-warning-soft: #fdf0d5;
   --po-danger-soft: #fde4e4;
-  --po-info-soft: #e1ecfb;
 
   /* type */
   --po-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -107,7 +106,6 @@
     --po-success-soft: #163323;
     --po-warning-soft: #3a2c10;
     --po-danger-soft: #3f1c1f;
-    --po-info-soft: #172a47;
     --po-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 16px rgb(0 0 0 / 30%);
   }
 }
@@ -120,7 +118,7 @@ body {
   font-size: var(--po-text-md);
   line-height: 1.5;
 }
-h1, h2, h3, .po-display { font-family: var(--po-font-display); letter-spacing: -0.01em; }
+h1, h2, h3 { font-family: var(--po-font-display); letter-spacing: -0.01em; }
 :focus-visible { outline: 2px solid var(--po-focus); outline-offset: 2px; }
 
 /* ── Shell: header (title upper-left; email + settings upper-right). Shown signed in AND out. ── */
@@ -234,33 +232,6 @@ main {
   /* The stamp follows main on a phone and carries the bottom-nav room itself (above). */
   main { padding-bottom: var(--po-space-3); }
 }
-
-/* ── Shell: the one Sign in button (and any link that looks like a button), same on every page ── */
-.po-link-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 2.5rem;
-  padding: 0 1rem;
-  border: 1px solid var(--po-accent);
-  border-radius: 4px;
-  font-family: var(--po-font);
-  font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: filter 120ms;
-}
-.po-link-btn.filled { background: var(--po-accent); color: var(--po-on-accent); }
-.po-link-btn.outlined { background: transparent; color: var(--po-accent); }
-.po-link-btn.small { min-height: 2rem; padding: 0 0.75rem; font-size: 0.8rem; }
-.po-link-btn:hover { filter: brightness(1.08); }
-.po-link-btn:focus-visible { outline: 2px solid var(--po-focus); outline-offset: 2px; }
-.po-link-btn[disabled] { opacity: 0.6; cursor: default; }
 
 /* ── Status pills: --po-text on a soft background, so every pill reads at ≥ 4.5:1 in light and dark ── */
 .po-badge {

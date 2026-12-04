@@ -16,7 +16,7 @@ public sealed class OwnerScopedFileIdProvider(string? ownerId) : ITusFileIdProvi
     private const int IdLength = PrefixLength + 32;
 
     /// <summary>Null for the expiry sweep, which acts on every owner's uploads.</summary>
-    private readonly string? _prefix = ownerId is null ? null : PrefixOf(ownerId);
+    private readonly string? _prefix = ownerId is null ? null : PrefixFor(ownerId);
 
     public Task<string> CreateId(string metadata)
         => _prefix is null
@@ -29,6 +29,6 @@ public sealed class OwnerScopedFileIdProvider(string? ownerId) : ITusFileIdProvi
             && fileId.All(char.IsAsciiHexDigitLower)
             && (_prefix is null || fileId.StartsWith(_prefix, StringComparison.Ordinal)));
 
-    private static string PrefixOf(string ownerId)
+    internal static string PrefixFor(string ownerId)
         => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ownerId)))[..PrefixLength];
 }

@@ -254,23 +254,6 @@ export function stageStep(index) {
     }
 }
 
-/// Practice: a note outside the mode. A short flat-ish double tone rather than a buzzer — it marks
-/// the moment without punishing it, and it is the same sound whatever the mode, because *which*
-/// wrong note it was is the grader's finding to report in words.
-export function outside() {
-    const ctx = ensureContext();
-    if (!ctx) {
-        return;
-    }
-    try {
-        const now = ctx.currentTime;
-        voice(ctx, { type: 'sine', freq: 320, when: now, duration: 0.1, peak: 0.035 });
-        voice(ctx, { type: 'sine', freq: 320, when: now, duration: 0.1, peak: 0.03, detune: -38 });
-    } catch {
-        // Fail silent.
-    }
-}
-
 /// Hum review: the sung note is a tone of the chord underneath it. Deliberately near-subliminal —
 /// it plays over music, repeatedly, and anything louder would become the thing you listen to.
 export function consonance() {

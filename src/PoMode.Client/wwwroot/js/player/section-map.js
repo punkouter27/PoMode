@@ -21,7 +21,6 @@
 
 import * as prefs from '../shell/prefs.js';
 import { bus, lead } from './voices.js';
-import { createCaustics } from '../fx/key-caustics.js';
 
 const states = new Map();
 
@@ -493,13 +492,6 @@ function watchSections(state, seconds) {
     if (steps === null || sections[index - 1].mode === sections[index].mode) {
         return;
     }
-    const bar = state.sectionBars[index][0] / state.bars;
-    if (state.caustics) {
-        state.matrix.dataset.caustics = String(steps);
-        state.caustics.play({ x: bar, y: bar, steps, rgb: state.sectionRgb[index] }, prefs.level(), () => {
-            state.matrix.dataset.caustics = 'idle';
-        });
-    }
     glide(state, sections[index - 1].mode, sections[index].mode);
 }
 
@@ -542,7 +534,7 @@ function frame(state, now) {
 /// `playheadSource` is the analysis canvas, whose data-playhead the kernel follows. `caustics` is
 /// the canvas laid over the matrix for the key-change ripple, and `tonic` the song's tonic pitch
 /// class (null when unknown, which silences the glide).
-export function init(matrix, novelty, data, playheadSource, caustics, tonic) {
+export function init(matrix, novelty, data, playheadSource, tonic) {
     dispose(matrix);
     const cells = decodeMatrix(data.similarity);
     const bars = data.novelty.length;
@@ -574,12 +566,9 @@ export function init(matrix, novelty, data, playheadSource, caustics, tonic) {
         raf: null,
         tonic: Number.isInteger(tonic) ? tonic : null,
         sectionIndex: -1,
-        caustics: caustics ? createCaustics(caustics) : null,
         audio: null,
         audioBus: null,
     };
-    matrix.dataset.caustics = 'idle';
-    // The opening slide and the ripple both read the level as it stands, so a change applies in place.
     state.unsubscribe = prefs.subscribe(() => {
         state.animate = prefs.allowsMotion();
     });
@@ -615,7 +604,6 @@ export function dispose(matrix) {
         state.gl.gl.deleteProgram(state.gl.program);
     }
     state.unsubscribe();
-    state.caustics?.dispose();
     state.audio?.close().catch(() => { });
     states.delete(matrix);
 }

@@ -238,31 +238,6 @@ public static class ModelCatalog
         Sha256: "341bae95822bfee1d0fd6a0e6cd2db8613bb8edf809390ac142fba36ec17792c");
 
     /// <summary>
-    /// Essentia.js 0.1.3 (Music Technology Group, UPF; AGPL-3.0), the second opinion on the key in
-    /// <c>js/infer/key-check.js</c>: the WebAssembly build with its binary embedded. 2,562,601 bytes,
-    /// SHA-256 from a fresh download on 2026-11-20. Served unmodified, with its licence header.
-    /// </summary>
-    public static readonly ModelDescriptor EssentiaWasm = new(
-        Key: "essentia-wasm",
-        FileName: "essentia-wasm-0.1.3.es.js",
-        Url: "https://cdn.jsdelivr.net/npm/essentia.js@0.1.3/dist/essentia-wasm.es.js",
-        Sha256: "8eab136617f42ae7a63bbd24acf69f878e6bbe29a094c510b4ac1db9ce1ea927");
-
-    /// <summary>Essentia.js 0.1.3's JavaScript API over the WebAssembly build. 323,653 bytes.</summary>
-    public static readonly ModelDescriptor EssentiaCore = new(
-        Key: "essentia-core",
-        FileName: "essentia-core-0.1.3.es.js",
-        Url: "https://cdn.jsdelivr.net/npm/essentia.js@0.1.3/dist/essentia.js-core.es.js",
-        Sha256: "45f1a3cdccd039b5b8245bcfe3a74ea2b8498f8097edd010bbd375e8a8b0e640");
-
-    /// <summary>
-    /// Everything <c>/web-runtime/{asset}</c> may serve. Deliberately not merged into
-    /// <see cref="All"/>: that list drives <c>ModelWarmupService</c>'s startup auto-download and the
-    /// /diag model report, and ~40 MB of browser runtime should download on first Tier 2 use, not on
-    /// every server start. <see cref="BasicPitch"/> appears in both — the browser runs the very same
-    /// pinned model file the local tier runs.
-    /// </summary>
-    /// <summary>
     /// UVR-MDX-NET-Voc_FT, Ultimate Vocal Remover's fine-tuned MDX-Net vocal model, for the browser
     /// separation tier: <c>input [batch,4,3072,256]</c> (left/right real/imag STFT bins) →
     /// <c>output</c> of the same shape; opset 13, only ops onnxruntime-web's WebGPU provider runs.
@@ -279,9 +254,16 @@ public static class ModelCatalog
         Url: "https://huggingface.co/Blane187/all_public_uvr_models/resolve/fddec39677560e41e3194f24a9e4c4cd32ef0e83/UVR-MDX-NET-Voc_FT.onnx",
         Sha256: "534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111");
 
+    /// <summary>
+    /// Everything <c>/web-runtime/{asset}</c> may serve. Deliberately not merged into
+    /// <see cref="All"/>: that list drives <c>ModelWarmupService</c>'s startup auto-download and the
+    /// /diag model report, and ~40 MB of browser runtime should download on first Tier 2 use, not on
+    /// every server start. <see cref="BasicPitch"/> appears in both — the browser runs the very same
+    /// pinned model file the local tier runs.
+    /// </summary>
     public static readonly IReadOnlyList<ModelDescriptor> WebRuntime =
         [OrtBundle, OrtWasm, OrtWasmJsep, OrtWasmGlue, OrtWasmJsepGlue, BasicPitch, MdxVocals, GuitarChords, UkuleleChords,
-         WebLlm, EssentiaWasm, EssentiaCore];
+         WebLlm];
 
     /// <summary>Every model the server downloads at start-up and /diag reports. Declared last: static
     /// fields initialise in textual order, and this list names fields declared above it.</summary>

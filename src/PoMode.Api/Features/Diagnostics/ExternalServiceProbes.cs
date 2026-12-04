@@ -109,19 +109,13 @@ public sealed class ExternalServiceProbes(
     private async Task<DiagCheckDto> AcoustIdAsync(CancellationToken ct)
     {
         const string purpose = "Names a song from its sound when its file has no title tags.";
+        if (!acoustId.IsConfigured)
+        {
+            return new("acoustid", "service", "AcoustID", DiagnosticStatus.Off, purpose,
+                "Switched off: no key on this server.", 0, null);
+        }
         var (code, ms) = await GetStatusAsync(AcoustIdProbe, HttpMethod.Get, ct);
-        var row = Reachable("acoustid", "AcoustID", purpose, code, ms, "Songs are named from their tags only.");
-        // No key on purpose: the service is switched off here, whether or not it answered.
-        return acoustId.IsConfigured
-            ? row
-            : row with
-            {
-                Status = DiagnosticStatus.Off,
-                Detail = row.Status == DiagnosticStatus.Healthy
-                    ? "Switched off: no key on this server (the service answered)."
-                    : "Switched off: no key on this server.",
-                Problem = null,
-            };
+        return Reachable("acoustid", "AcoustID", purpose, code, ms, "Songs are named from their tags only.");
     }
 
     private async Task<DiagCheckDto> LrclibAsync(CancellationToken ct)
@@ -134,19 +128,13 @@ public sealed class ExternalServiceProbes(
     private async Task<DiagCheckDto> HooktheoryAsync(CancellationToken ct)
     {
         const string purpose = "Finds published songs built on the same chord loop.";
+        if (!hooktheory.IsConfigured)
+        {
+            return new("hooktheory", "service", "Hooktheory", DiagnosticStatus.Off, purpose,
+                "Switched off: no account on this server, so \"Songs on these chords\" is hidden.", 0, null);
+        }
         var (code, ms) = await GetStatusAsync(HooktheoryClient.BaseAddress, HttpMethod.Get, ct);
-        var row = Reachable("hooktheory", "Hooktheory", purpose, code, ms, "\"Songs on these chords\" is unavailable.");
-        // No account on purpose: switched off here, and "Songs on these chords" is hidden.
-        return hooktheory.IsConfigured
-            ? row
-            : row with
-            {
-                Status = DiagnosticStatus.Off,
-                Detail = row.Status == DiagnosticStatus.Healthy
-                    ? "Switched off: no account on this server, so \"Songs on these chords\" is hidden (the service answered)."
-                    : "Switched off: no account on this server, so \"Songs on these chords\" is hidden.",
-                Problem = null,
-            };
+        return Reachable("hooktheory", "Hooktheory", purpose, code, ms, "\"Songs on these chords\" is unavailable.");
     }
 
     private async Task<DiagCheckDto> ModelHostsAsync(CancellationToken ct)

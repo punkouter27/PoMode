@@ -7,6 +7,7 @@ namespace PoMode.Api.Pipeline;
 public sealed record StageContext(string JobId, string JobDir, string InputPath, Action<double>? OnProgress = null)
 {
     private (string Path, Audio.AudioBuffer Buffer)? _decodedAnalysisAudio;
+    private (string Path, float[] Samples)? _mono22050;
 
     /// <summary>
     /// The audio the post-separation stages should analyze: the instrumental stem when separation
@@ -38,7 +39,27 @@ public sealed record StageContext(string JobId, string JobDir, string InputPath,
         return _decodedAnalysisAudio.Value.Buffer;
     }
 
-    public void ReleaseAnalysisAudio() => _decodedAnalysisAudio = null;
+    /// <summary>
+    /// Band-limited 22.05 kHz mono samples of <see cref="PreferredAnalysisPath"/>, shared across
+    /// back-to-back consumers (<c>BeatThisBeatTracker</c> and <c>ChordMiniChordRecognizer</c>) so
+    /// the expensive sinc resample runs once per job instead of twice.
+    /// </summary>
+    public float[] DecodePreferredMono22050()
+    {
+        var path = PreferredAnalysisPath;
+        if (_mono22050 is not { } cached || cached.Path != path)
+        {
+            var audio = DecodePreferredAnalysisAudio();
+            _mono22050 = (path, Audio.AudioDecoder.ResampleBandLimited(Audio.AudioDecoder.ToMono(audio), 22050).Samples);
+        }
+        return _mono22050.Value.Samples;
+    }
+
+    public void ReleaseAnalysisAudio()
+    {
+        _decodedAnalysisAudio = null;
+        _mono22050 = null;
+    }
 
     /// <summary>
     /// The beats the beat tracker heard, set before chord recognition runs so chord changes are cut

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using PoMode.Api.Features.Analysis;
 using PoMode.Api.Features.Auth;
 using PoMode.Api.Features.ModalMelodies;
@@ -81,6 +82,7 @@ public static class ChordJamEndpoints
         .RequireAuthorization()
         .RequireRateLimiting(PoRateLimits.UploadPolicy)
         .AddEndpointFilter<QueueCapacityFilter>()
+        .WithMetadata(new RequestSizeLimitAttribute(AudioFormatValidator.MaxBytes))
         .DisableAntiforgery()
         .WithName("AnalyzeJamTake")
         .WithSummary("Stores a take sung over a guitar jam song and queues it for analysis against that song's chords.");

@@ -18,7 +18,6 @@
 
 import * as prefs from '../shell/prefs.js';
 import { soundingPitches, audition } from './modal-player.js';
-import { consonance, createField, toRgb } from '../fx/metaball-field.js';
 
 const states = new Map();
 
@@ -39,11 +38,6 @@ function readColours(state) {
         inMode: read('--pm-note-in-mode', '#059669'),
         characteristic: read('--pm-note-characteristic', '#d97706'),
         home: (/^--pm-[a-z-]+$/.test(state.homeToken) ? read(state.homeToken, '') : '') || read('--pm-accent', '#6750a4'),
-    };
-    state.rgb = {
-        home: toRgb(state.colours.home),
-        inMode: toRgb(state.colours.inMode),
-        characteristic: toRgb(state.colours.characteristic),
     };
 }
 
@@ -107,60 +101,6 @@ function lightSounding(state) {
         }
     }
     return sounding;
-}
-
-/// The consonance field under the bodies. Only bonded bodies take part; each pair of them gets a
-/// neck shaped by its interval. At the subtle level it is drawn at half resolution, every other frame.
-function drawField(state) {
-    const field = state.field;
-    if (!field || field.renderer() === 'none') {
-        return;
-    }
-    const bonded = [...state.bodies.values()]
-        .filter(body => body.bond > 0.01 && body.alpha > 0.01)
-        .sort((a, b) => b.bond - a.bond)
-        .slice(0, 8);
-    const key = bonded.map(body => `${body.pitchClass}:${body.x.toFixed(1)},${body.y.toFixed(1)},${body.r.toFixed(1)},${body.bond.toFixed(2)}`).join('|')
-        + `|${state.canvas.clientWidth}x${state.canvas.clientHeight}|${state.themeVersion}`;
-    if (key === state.fieldKey) {
-        return;
-    }
-    const subtle = prefs.level() === 'subtle';
-    state.fieldFrame = (state.fieldFrame + 1) % 2;
-    if (subtle && state.fieldFrame === 1 && bonded.length > 0) {
-        return;
-    }
-    state.fieldKey = key;
-    if (bonded.length === 0) {
-        field.clear();
-        state.canvas.dataset.bonds = '';
-        return;
-    }
-    const bodies = bonded.map(body => ({
-        x: body.x,
-        y: body.y,
-        r: Math.max(body.r, 1) * 1.55,
-        bond: body.bond * body.alpha,
-        rgb: body.home ? state.rgb.home : body.characteristic ? state.rgb.characteristic : state.rgb.inMode,
-    }));
-    const pairs = [];
-    for (let a = 0; a < bonded.length; a++) {
-        for (let b = a + 1; b < bonded.length; b++) {
-            pairs.push({ a, b, consonance: consonance(bonded[a].pitchClass, bonded[b].pitchClass) });
-        }
-    }
-    field.render(bodies, pairs, subtle ? 0.5 : Math.min(window.devicePixelRatio || 1, 2));
-    // Which notes are joined and how strongly, for Playwright: "0-7:0.90,0-4:0.65".
-    state.canvas.dataset.bonds = pairs
-        .map(pair => `${bonded[pair.a].pitchClass}-${bonded[pair.b].pitchClass}:${pair.consonance.toFixed(2)}`)
-        .join(',');
-}
-
-function fieldStatus(state) {
-    if (!state.field || state.field.renderer() === 'none') {
-        return 'off';
-    }
-    return state.animate ? 'live' : 'still';
 }
 
 function draw(state) {
@@ -255,7 +195,6 @@ function loop(state, now) {
     state.sounding = playing ? lightSounding(state) : new Set();
     const moving = step(state, dt);
     draw(state);
-    drawField(state);
     state.canvas.dataset.settled = moving ? '0' : '1';
     if (moving || playing) {
         state.frame = requestAnimationFrame(next => loop(state, next));
@@ -289,17 +228,11 @@ function onPointerDown(state, event) {
     }
 }
 
-/// `field` is the canvas laid under `canvas` for the consonance field; without one the view is the
-/// bodies alone.
-export function init(canvas, field) {
+export function init(canvas) {
     dispose(canvas);
     const state = {
         canvas,
-        field: null,
-        fieldKey: null,
-        fieldFrame: 0,
         sounding: new Set(),
-        themeVersion: 0,
         bodies: new Map(),
         homeToken: '',
         colours: null,
@@ -315,31 +248,16 @@ export function init(canvas, field) {
     state.resize.observe(canvas);
     state.onTheme = () => {
         readColours(state);
-        state.themeVersion++;
         wake(state);
     };
     state.scheme = window.matchMedia('(prefers-color-scheme: dark)');
     state.scheme.addEventListener('change', state.onTheme);
 
-    // With effects off the field still shows which notes are joined, but snaps rather than melts; a
-    // level change takes effect in place.
     state.unsubscribe = prefs.subscribe(() => {
         state.animate = prefs.allowsMotion();
-        state.fieldKey = null;
-        canvas.dataset.metaballs = fieldStatus(state);
         wake(state);
     });
-    canvas.dataset.metaballs = 'off';
     states.set(canvas, state);
-    if (field) {
-        state.field = createField(field);
-        state.field.ready.then(() => {
-            if (states.get(canvas) === state) {
-                canvas.dataset.metaballs = fieldStatus(state);
-                wake(state);
-            }
-        });
-    }
 }
 
 /// A note played from outside the loop (a MIDI keyboard) lights its body the way a tap does. A
@@ -404,6 +322,5 @@ export function dispose(canvas) {
     state.resize.disconnect();
     state.scheme.removeEventListener('change', state.onTheme);
     state.unsubscribe();
-    state.field?.dispose();
     states.delete(canvas);
 }

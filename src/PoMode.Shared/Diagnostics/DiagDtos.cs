@@ -49,7 +49,25 @@ public sealed record DiagReportDto(
     string Version,
     DateTimeOffset CheckedAt,
     double CheckedMs,
-    DiagCheckDto[] Checks);
+    DiagCheckDto[] Checks)
+{
+    /// <summary>Plain-English banner headline for /diag (shared by web and mobile).</summary>
+    public string Headline()
+    {
+        var down = Checks.Where(c => c.Status == DiagnosticStatus.Unhealthy).Select(c => c.Label).ToList();
+        if (down.Count > 0 || Status == DiagnosticStatus.Unhealthy)
+        {
+            return down.Count > 0 ? $"Not working: {string.Join(", ", down)}" : "Not working";
+        }
+        var degraded = Checks.Count(c => c.Status == DiagnosticStatus.Degraded);
+        return degraded switch
+        {
+            0 => "Everything is working",
+            1 => "Working, with 1 thing degraded",
+            _ => $"Working, with {degraded} things degraded",
+        };
+    }
+}
 
 /// <summary>One row on <c>/diag</c>: one dependency the app really calls.</summary>
 /// <param name="Name">Stable machine id (e.g. "api", "job-storage").</param>

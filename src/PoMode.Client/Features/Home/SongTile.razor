@@ -37,9 +37,6 @@
 @code {
     [Parameter, EditorRequired] public required LibraryEntryDto Entry { get; set; }
 
-    private static readonly string[] Names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    private static readonly string[] Flats = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
-
     private bool Analysed => Entry.Stage == JobStage.Complete && Entry.Origin?.Kind != TakeOrigin.Beat
         && !string.IsNullOrEmpty(Entry.PrimaryMode);
 
@@ -50,17 +47,5 @@
 
     private int Stripes => Analysed && Entry.TempoBpm is { } bpm ? Math.Clamp((int)Math.Round(bpm / 30), 2, 6) : 0;
 
-    private int Angle
-    {
-        get
-        {
-            var name = Entry.TonicName ?? "";
-            var index = Array.IndexOf(Names, name);
-            if (index < 0)
-            {
-                index = Array.IndexOf(Flats, name);
-            }
-            return Math.Max(index, 0) * 30;
-        }
-    }
+    private int Angle => (LibraryQuery.PitchClassOf(Entry.TonicName ?? "") ?? 0) * 30;
 }

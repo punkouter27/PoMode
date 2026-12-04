@@ -126,8 +126,13 @@
     }
 }
 
-.why-second {
+.why-sections {
     margin-top: var(--pm-space-3);
     padding-top: var(--pm-space-2);
     border-top: 1px solid var(--pm-border);
+}
+
+.why-sections summary {
+    cursor: pointer;
+    user-select: none;
 }

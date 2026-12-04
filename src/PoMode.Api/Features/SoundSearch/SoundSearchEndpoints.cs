@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using PoMode.Api.Features.Analysis;
 using PoMode.Api.Features.Auth;
+using PoMode.Api.Platform;
 using PoMode.Shared.Analysis;
 
 namespace PoMode.Api.Features.SoundSearch;
@@ -55,7 +56,7 @@ public static class SoundSearchEndpoints
                 scored.Add((jobId, ClapEncoder.Cosine(words, sound.Vector)));
             }
             return TypedResults.Ok(Rank(scored));
-        }).RequireAuthorization();
+        }).RequireAuthorization().RequireRateLimiting(PoRateLimits.InterpretPolicy);
 
         return app;
     }

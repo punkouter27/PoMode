@@ -50,6 +50,16 @@ public static class StageNames
         (ChordDetecting, "chordRecognizer"),
     ];
 
+    /// <summary>Human-friendly label for a pipeline stage name, shared by web and mobile.</summary>
+    public static string Label(string stage) => stage switch
+    {
+        Separating => "Separation",
+        PitchTracking => "Melody",
+        ChordDetecting => "Chords",
+        ModalAnalysis => "Modes",
+        _ => stage,
+    };
+
     /// <summary>The stage name a running job's <see cref="JobStage"/> corresponds to, or null for
     /// non-stage states. <see cref="JobStage.AwaitingClient"/> is the pitch stage parked on the
     /// browser, so it maps to <see cref="PitchTracking"/>.</summary>

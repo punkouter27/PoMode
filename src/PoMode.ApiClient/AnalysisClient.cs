@@ -352,7 +352,7 @@ public class AnalysisClient(HttpClient http)
     /// The server's refusals are written for people: a ProblemDetails <c>detail</c> (or <c>title</c>),
     /// or a JSON string. Anything else gets a plain sentence rather than a status code.
     /// </summary>
-    public static async Task<string> ReasonAsync(HttpResponseMessage response)
+    private static async Task<string> ReasonAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync();
         try

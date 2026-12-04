@@ -11,14 +11,7 @@ public sealed record ExecutorChoice(string Value, string Label);
 /// </summary>
 public static class ExecutorChoices
 {
-    public static string StageLabel(string stage) => stage switch
-    {
-        StageNames.Separating => "Separation",
-        StageNames.PitchTracking => "Melody",
-        StageNames.ChordDetecting => "Chords",
-        StageNames.ModalAnalysis => "Modes",
-        _ => stage,
-    };
+    public static string StageLabel(string stage) => StageNames.Label(stage);
 
     private static string KindLabel(ExecutorKind kind) => kind switch
     {

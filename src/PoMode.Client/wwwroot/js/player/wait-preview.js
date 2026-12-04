@@ -16,7 +16,6 @@
 // when they arrive. Unless effects are off, which draws each at rest.
 
 import * as prefs from '../shell/prefs.js';
-import * as grains from '../shell/grains.js';
 
 const states = new Map();
 
@@ -429,12 +428,7 @@ export async function refresh(canvas, jobId, completedStages) {
                 state.peaks = peaks.peaks;
                 state.source = peaks.source;
                 state.duration = Math.max(state.duration, peaks.durationSec);
-                // The first sketch drops and is heard landing, grain by grain of the song itself;
-                // the vocal's re-settles the same bars silently.
-                const landings = startPour(state, peaks.peaks);
-                if (landings) {
-                    canvas.dataset.peaksPourSound = grains.pour(jobId, landings) ?? 'none';
-                }
+                startPour(state, peaks.peaks);
                 canvas.dataset.waveSource = peaks.source;
                 state.dotNet?.invokeMethodAsync('OnPreviewSource', peaks.source);
             }

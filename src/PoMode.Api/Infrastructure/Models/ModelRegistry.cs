@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using PoMode.Shared.Hardware;
+using PoMode.Api.Features.Diagnostics;
 
 namespace PoMode.Api.Infrastructure.Models;
 
@@ -89,17 +89,24 @@ public sealed class ModelRegistry(
             var partPath = finalPath + ".part";
             try
             {
+                string actualHash;
                 using var client = httpClientFactory.CreateClient(nameof(ModelRegistry));
                 using (var response = await client.GetAsync(descriptor.Url, HttpCompletionOption.ResponseHeadersRead, ct))
                 {
                     response.EnsureSuccessStatusCode();
                     await using var source = await response.Content.ReadAsStreamAsync(ct);
-                    await using var destination = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None);
-                    await source.CopyToAsync(destination, ct);
+                    await using var destination = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                    using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    var buffer = new byte[81920];
+                    int read;
+                    while ((read = await source.ReadAsync(buffer, ct)) > 0)
+                    {
+                        hasher.AppendData(buffer, 0, read);
+                        await destination.WriteAsync(buffer.AsMemory(0, read), ct);
+                    }
+                    actualHash = Convert.ToHexStringLower(hasher.GetHashAndReset());
                 }
 
-                var actualHash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(partPath, ct)))
-                    .ToLowerInvariant();
                 if (!string.Equals(actualHash, descriptor.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     logger.LogError(

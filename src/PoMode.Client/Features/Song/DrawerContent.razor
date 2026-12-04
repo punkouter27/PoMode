@@ -3,5 +3,15 @@
 @Content
 
 @code {
+    /// <summary>Shared side-drawer options across the Song page so every drawer opens identically.</summary>
+    public static SideDialogOptions Options => new()
+    {
+        Position = DialogPosition.Right,
+        ShowMask = false,
+        CloseDialogOnOverlayClick = true,
+        Width = "min(30rem, 100vw)",
+        CssClass = "pm-drawer",
+    };
+
     [Parameter, EditorRequired] public required RenderFragment Content { get; set; }
 }

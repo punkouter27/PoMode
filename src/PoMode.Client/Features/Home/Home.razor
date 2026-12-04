@@ -21,7 +21,7 @@
                     Shared="@Shared" OnStarted="OpenSong" OnOpenDemo="OpenDemoAsync" />
         @* The same page lists what is already here: adding a song and finding one again are one
            job, so the songs sit under the ways to add one rather than on a page of their own. *@
-        <LibraryList />
+        <LibraryList InitialEntries="_initialLibrary" />
     </div>
 }
 
@@ -47,6 +47,9 @@
     /// <summary>The library's demo row, when it is the only row: what the empty state points at.</summary>
     private LibraryEntryDto? _demo;
 
+    /// <summary>Passed straight to LibraryList so the home page makes one GET /api/analysis/library instead of two.</summary>
+    private List<LibraryEntryDto>? _initialLibrary;
+
     /// <summary>Whether the library holds a song of the person's own, which shrinks the intake card to
     /// a toolbar: the songs are then what the page is for, and the invitation has done its job.</summary>
     private bool _hasSongs;
@@ -66,6 +69,7 @@
         try
         {
             var library = await Analysis.GetLibraryAsync();
+            _initialLibrary = library ?? [];
             if (library is [{ Origin.Kind: TakeOrigin.Demo, Stage: JobStage.Complete } only])
             {
                 _demo = only;
@@ -123,7 +127,12 @@
     {
         try
         {
-            // Only the pins are needed here: the choosers themselves are on the Settings page.
+            // Skip the server round-trip when this browser has no saved executor pins.
+            var saved = await Prefs.GetAsync(BrowserPrefs.ExecutorPinsKey, PrefsJsonContext.Default.DictionaryStringString);
+            if (saved is not { Count: > 0 })
+            {
+                return;
+            }
             foreach (var (stage, name) in await ExecutorChoices.LoadAsync(Prefs, await Analysis.GetExecutorsAsync()))
             {
                 _executorChoices[stage] = name;

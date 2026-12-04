@@ -35,12 +35,14 @@ public sealed class ClientWorkRegistry<TResult>(TimeProvider time)
         });
 
         using var registration = ct.Register(() => completion.TrySetCanceled(ct));
-        var expiry = Task.Delay(timeout, time, CancellationToken.None);
+        using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var expiry = Task.Delay(timeout, time, delayCts.Token);
         try
         {
             var finished = await Task.WhenAny(completion.Task, expiry);
             if (finished == expiry && !completion.Task.IsCompleted)
             {
+                ct.ThrowIfCancellationRequested();
                 throw new TimeoutException(
                     $"The browser did not return its work for job {jobId} within {timeout.TotalSeconds:0} s.");
             }
@@ -48,6 +50,7 @@ public sealed class ClientWorkRegistry<TResult>(TimeProvider time)
         }
         finally
         {
+            delayCts.Cancel();
             // Only remove our own entry: a newer waiter may already have replaced it.
             if (_waiters.TryGetValue(jobId, out var current) && ReferenceEquals(current, completion))
             {

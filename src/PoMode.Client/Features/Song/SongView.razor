@@ -163,19 +163,12 @@
                             Reveal="true" Ink="@TakeOrigin.IsSung(Status.Origin?.Kind)"
                             JobId="@Status.JobId" Describe="true"
                             OnReady="@(element => _canvasElement = element)" />
-            <div class="song-canvas-foot">
-                @if (Flags.Tools.WindowInspector)
-                {
+            @if (Flags.Tools.WindowInspector)
+            {
+                <div class="song-canvas-foot">
                     <WindowInspector Windows="Visual.Windows" SelectedWindowIndex="SelectedWindowIndex" />
-                }
-                @if (Visual.Sections.Count > 0)
-                {
-                    <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Flat" class="pm-plain song-why-toggle" Click="ToggleSections"
-                            aria-expanded="@(_sectionsOpen ? "true" : "false")" aria-haspopup="dialog">
-                        How were the sections found?
-                    </RadzenButton>
-                }
-            </div>
+                </div>
+            }
         </div>
 
         @* The section is there from the start and the mixer mounts into it once the canvas it drives is
@@ -217,17 +210,14 @@
     [Parameter] public EventCallback<JobStatusDto> OnRerun { get; set; }
 
     /// <summary>
-    /// Which executor really did each stage, from StageHistory — rewritten after any fallback, so a
-    /// local model that failed and handed over to DSP is named here rather than hidden. Shown under the
-    /// summary tab; the progress card that used to carry it is gone by the time a result is on screen.
+    /// Internal pipeline executor provenance (shown only when Diagnostics or Window inspector tools are enabled
+    /// in Settings so default song views stay free of internal implementation details).
     /// </summary>
     private RenderFragment AnalyzedWith => @<text>
-        @if (Executors.Count > 0)
+        @if ((Flags.Tools.Diagnostics || Flags.Tools.WindowInspector) && Executors.Count > 0)
         {
             <p class="song-analyzed-with" data-analyzed-with="@string.Join(",", Executors.Select(e => e.Executor))">
                 Analyzed with
-                @* Each executor named once: the demo's written score did both the notes and the chords,
-                   and listing it twice read as two different things. The attribute keeps every stage. *@
                 @foreach (var (tier, executor) in Executors.DistinctBy(e => e.Executor))
                 {
                     <span class="song-executor"><TierBadge Tier="tier" /> @ExecutorNames.Display(executor)</span>
@@ -350,7 +340,6 @@
         _stats = null;
         _statsLoading = true;
         _whyOpen = false;
-        _sectionsOpen = false;
         _loop = null;
         var loading = LoadLoopAsync(Status.JobId);
         try
@@ -395,26 +384,11 @@
         => _loop is { } loop
             ? Dialogs.OpenSideAsync<LoopSongsPanel>("Songs on these chords",
                 new Dictionary<string, object?> { [nameof(LoopSongsPanel.JobId)] = Status.JobId, [nameof(LoopSongsPanel.Loop)] = loop },
-                Drawer)
+                DrawerContent.Options)
             : Task.CompletedTask;
 
     /// <summary>The "Why this mode?" drawer; while it is open the canvas rings the notes it cites.</summary>
     private bool _whyOpen;
-
-    /// <summary>The "How were the sections found?" drawer, which loads the similarity matrix.</summary>
-    private bool _sectionsOpen;
-
-    /// <summary>The two explanations open beside the page rather than inside it: a drawer leaves the
-    /// canvas where it was, so the rung notes and the playing section stay in view while reading
-    /// why, and closing it puts nothing back in a different place.</summary>
-    private static SideDialogOptions Drawer => new()
-    {
-        Position = DialogPosition.Right,
-        ShowMask = false,
-        CloseDialogOnOverlayClick = true,
-        Width = "min(30rem, 100vw)",
-        CssClass = "pm-drawer",
-    };
 
     private async Task ToggleWhy()
     {
@@ -430,27 +404,12 @@
             {
                 [nameof(ModeWhyPanel.Evidence)] = Visual.Evidence,
                 [nameof(ModeWhyPanel.Stats)] = _stats,
-                [nameof(ModeWhyPanel.Result)] = Result,
                 [nameof(ModeWhyPanel.JobId)] = Status.JobId,
+                [nameof(ModeWhyPanel.HasSections)] = Visual.Sections.Count > 0,
+                [nameof(ModeWhyPanel.PlayheadSource)] = _canvasElement,
             },
-            Drawer);
+            DrawerContent.Options);
         _whyOpen = false;
-        StateHasChanged();
-    }
-
-    private async Task ToggleSections()
-    {
-        if (_sectionsOpen)
-        {
-            Dialogs.CloseSide();
-            return;
-        }
-        _sectionsOpen = true;
-        StateHasChanged();
-        await Dialogs.OpenSideAsync<SectionMap>("How the sections were found",
-            new Dictionary<string, object?> { [nameof(SectionMap.JobId)] = Status.JobId, [nameof(SectionMap.PlayheadSource)] = _canvasElement },
-            Drawer);
-        _sectionsOpen = false;
         StateHasChanged();
     }
 

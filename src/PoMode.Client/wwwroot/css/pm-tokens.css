@@ -81,8 +81,6 @@
        the low end, a wide desktop the high end, and nothing between them needs its own rule. */
     --pm-text-sm: clamp(0.75rem, 0.72rem + 0.14vw, 0.84rem);
     --pm-text-md: clamp(0.8125rem, 0.78rem + 0.18vw, 0.92rem);
-    --pm-text-lg: clamp(1rem, 0.94rem + 0.3vw, 1.2rem);
-    --pm-text-xl: clamp(1.15rem, 1.02rem + 0.6vw, 1.5rem);
 
     /* A second surface level, for a control sitting on top of --pm-surface. Previously every use
        site wrote `var(--pm-surface-alt, rgba(255,255,255,0.05))` against a token that was never
@@ -102,7 +100,6 @@
     --pm-danger-edge: #dc2626;
     --pm-caution: var(--po-warning);
     --pm-caution-bg: rgb(234 179 8 / 0.16);
-    --pm-caution-edge: #ca8a04;
     --pm-info: var(--po-info);
     --pm-info-bg: rgb(14 165 233 / 0.14);
     --pm-info-edge: #0284c7;
@@ -173,7 +170,6 @@
         --pm-danger-edge: #ef4444;
 
         --pm-caution-bg: rgb(234 179 8 / 0.18);
-        --pm-caution-edge: #eab308;
 
         --pm-info-bg: rgb(56 189 248 / 0.18);
         --pm-info-edge: #38bdf8;

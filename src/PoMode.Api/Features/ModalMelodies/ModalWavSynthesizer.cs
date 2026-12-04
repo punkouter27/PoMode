@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+using PoMode.Api.Audio;
 using PoMode.Api.Features.ChordRecognition;
 using PoMode.Api.Features.ModalAnalysis;
 using PoMode.Shared.Analysis;
@@ -12,8 +12,6 @@ namespace PoMode.Api.Features.ModalMelodies;
 public static class ModalWavSynthesizer
 {
     private const int SampleRate = 44100;
-    private const int Channels = 2; // Stereo
-    private const int BitsPerSample = 16;
 
     public static byte[] Synthesize(
         IReadOnlyList<NoteEvent> melodyNotes,
@@ -37,7 +35,7 @@ public static class ModalWavSynthesizer
         MasterAudio(leftBuffer, rightBuffer);
 
         // 4. Encode to 16-bit Stereo PCM WAV
-        return EncodePcmWav(leftBuffer, rightBuffer);
+        return WavWriter.EncodeStereo(leftBuffer, rightBuffer, SampleRate);
     }
 
     private static void RenderPianoChords(
@@ -183,47 +181,6 @@ public static class ModalWavSynthesizer
             left[i] = Math.Clamp(left[i] * gain, -0.99f, 0.99f);
             right[i] = Math.Clamp(right[i] * gain, -0.99f, 0.99f);
         }
-    }
-
-    private static byte[] EncodePcmWav(float[] left, float[] right)
-    {
-        var sampleCount = left.Length;
-        var byteCount = sampleCount * Channels * (BitsPerSample / 8);
-        var wavBytes = new byte[44 + byteCount];
-        var span = wavBytes.AsSpan();
-
-        // 1. RIFF Header
-        span[0] = (byte)'R'; span[1] = (byte)'I'; span[2] = (byte)'F'; span[3] = (byte)'F';
-        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(4, 4), 36 + byteCount);
-        span[8] = (byte)'W'; span[9] = (byte)'A'; span[10] = (byte)'V'; span[11] = (byte)'E';
-
-        // 2. fmt subchunk
-        span[12] = (byte)'f'; span[13] = (byte)'m'; span[14] = (byte)'t'; span[15] = (byte)' ';
-        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(16, 4), 16); // Subchunk1Size for PCM
-        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(20, 2), 1);  // AudioFormat 1 = PCM
-        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(22, 2), Channels);
-        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(24, 4), SampleRate);
-        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(28, 4), SampleRate * Channels * (BitsPerSample / 8));
-        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(32, 2), (short)(Channels * (BitsPerSample / 8)));
-        BinaryPrimitives.WriteInt16LittleEndian(span.Slice(34, 2), BitsPerSample);
-
-        // 3. data subchunk
-        span[36] = (byte)'d'; span[37] = (byte)'a'; span[38] = (byte)'t'; span[39] = (byte)'a';
-        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(40, 4), byteCount);
-
-        // 4. Interleaved 16-bit PCM Samples
-        var offset = 44;
-        for (var i = 0; i < sampleCount; i++)
-        {
-            var sampleL = (short)(left[i] * 32767.0f);
-            var sampleR = (short)(right[i] * 32767.0f);
-
-            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(offset, 2), sampleL);
-            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(offset + 2, 2), sampleR);
-            offset += 4;
-        }
-
-        return wavBytes;
     }
 
     private static double MidiToFreq(int midi) => 440.0 * Math.Pow(2.0, (midi - 69) / 12.0);
