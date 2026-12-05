@@ -34,7 +34,6 @@ public sealed class SettingsPage : ContentPage
     private async Task RenderAsync()
     {
         _stack.Clear();
-        _stack.Add(Ui.H1("Settings"));
 
         _stack.Add(Ui.H2("You"));
         try

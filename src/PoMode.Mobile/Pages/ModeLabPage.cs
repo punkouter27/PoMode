@@ -27,7 +27,7 @@ public sealed class ModeLabPage : ContentPage
         Title = "Mode Lab";
         Content = new ScrollView
         {
-            Content = Ui.Stack(10, Ui.H1("Mode Lab"), Ui.Muted("Hear what a mode sounds like: a melody written in it, over chords that hold it in place."), _controls, _result),
+            Content = Ui.Stack(10, Ui.Muted("Hear what a mode sounds like: a melody written in it, over chords that hold it in place."), _controls, _result),
             Padding = new Thickness(16),
         };
     }

@@ -66,7 +66,9 @@ public static class MauiProgram
         builder.Services.AddTransient<DiagPage>();
 
         MauiApp app = builder.Build();
-        app.Services.GetRequiredService<CookieJar>().RestoreAsync().GetAwaiter().GetResult();
+        // Off the UI thread: SecureStorage's continuation would otherwise wait for the blocked main thread (startup ANR).
+        CookieJar jar = app.Services.GetRequiredService<CookieJar>();
+        Task.Run(jar.RestoreAsync).GetAwaiter().GetResult();
 
         // Songs waiting to go up go as soon as there is a connection again, and on every start (item 4).
         Uploads uploads = app.Services.GetRequiredService<Uploads>();
