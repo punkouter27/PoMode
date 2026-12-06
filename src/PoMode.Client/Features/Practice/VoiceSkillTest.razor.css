@@ -1,0 +1,388 @@
+/* 5-note voice skill test: follows PoMode's --po-* / --pm-* tokens so light and dark themes
+   and ≥ 4.5:1 contrast work automatically without hard-coded colours. */
+
+.vskill {
+    display: grid;
+    gap: var(--pm-space-3);
+}
+
+.vskill-head {
+    margin-bottom: var(--pm-space-3);
+}
+
+.vskill-title {
+    margin: 0 0 var(--pm-space-1);
+}
+
+.vskill-intro {
+    margin: 0;
+    color: var(--pm-fg-muted);
+    max-width: 72ch;
+}
+
+.vskill-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: var(--pm-space-3);
+}
+
+.vskill-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pm-space-2);
+}
+
+.vskill ::deep .vskill-select {
+    min-width: 10rem;
+}
+
+.vskill-controls ::deep .vskill-click {
+    margin-left: auto;
+}
+
+/* ---- Live phase banner ---- */
+
+.vskill-status {
+    display: flex;
+    align-items: center;
+    gap: var(--pm-space-2);
+    padding: 0.5rem 0.75rem;
+    margin-bottom: var(--pm-space-3);
+    border-radius: var(--po-radius-sm);
+    border: 1px solid var(--pm-border);
+    background: var(--pm-surface-alt);
+    color: var(--pm-fg);
+    font-weight: 600;
+    font-size: var(--pm-text-sm);
+}
+
+.vskill-status.recording {
+    background: var(--po-danger-soft);
+    border-color: var(--po-danger);
+    color: var(--po-text);
+}
+
+.vskill-status.counting {
+    background: var(--po-warning-soft);
+    border-color: var(--po-warning);
+    color: var(--po-text);
+}
+
+.vskill-status.listening {
+    background: var(--pm-key-soft);
+    border-color: var(--pm-key-edge);
+    color: var(--pm-fg);
+}
+
+.vskill-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--pm-playhead);
+    animation: vskill-pulse 1s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+@keyframes vskill-pulse {
+    50% { opacity: 0.3; transform: scale(0.8); }
+}
+
+/* ---- 5 target note cards ---- */
+
+.vskill-notes {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--pm-space-2);
+    list-style: none;
+    margin: 0 0 var(--pm-space-3);
+    padding: 0;
+}
+
+.vskill-note {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0.6rem 0.4rem;
+    border-radius: var(--po-radius-sm);
+    border: 1px solid var(--pm-border);
+    background: var(--pm-surface-alt);
+    color: var(--pm-fg);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.vskill-note.whole {
+    border-style: solid;
+    border-width: 2px;
+}
+
+.vskill-note.active {
+    border-color: var(--pm-accent);
+    background: var(--pm-accent-soft);
+    transform: translateY(-2px);
+}
+
+.vskill-note.hit-ok {
+    border-color: var(--po-success);
+    background: var(--po-success-soft);
+}
+
+.vskill-note.hit-warn {
+    border-color: var(--po-warning);
+    background: var(--po-warning-soft);
+}
+
+.vskill-note.hit-bad,
+.vskill-note.missed {
+    border-color: var(--po-danger);
+    background: var(--po-danger-soft);
+}
+
+.vskill-note-num {
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+}
+
+.vskill-note-label {
+    font-family: var(--po-font-display);
+    font-size: var(--pm-text-lg);
+    line-height: 1.2;
+}
+
+.vskill-note-reading {
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+}
+
+/* ---- Pitch vs. target plot ---- */
+
+.vskill-plot-wrap {
+    position: relative;
+    margin-bottom: var(--pm-space-3);
+    border: 1px solid var(--pm-border);
+    border-radius: var(--po-radius);
+    background: var(--pm-lane-bg);
+    overflow: hidden;
+}
+
+.vskill-plot {
+    display: block;
+    width: 100%;
+    height: clamp(140px, 22vw, 210px);
+}
+
+.vskill-plot-legend {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.55rem;
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+    pointer-events: none;
+}
+
+.vskill-review-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pm-space-3);
+}
+
+.vskill-skeleton {
+    height: 16rem;
+}
+
+/* ---- Results card ---- */
+
+.vskill-banner {
+    display: grid;
+    gap: var(--pm-space-2);
+    padding: var(--pm-space-3);
+    margin-bottom: var(--pm-space-3);
+    border-radius: var(--po-radius);
+    border: 1px solid var(--pm-border);
+    border-left-width: 4px;
+    background: var(--pm-surface-alt);
+    color: var(--po-text);
+}
+
+.vskill-banner.ok {
+    background: var(--po-success-soft);
+    border-color: var(--po-success);
+}
+
+.vskill-banner.warn {
+    background: var(--po-warning-soft);
+    border-color: var(--po-warning);
+}
+
+.vskill-banner.bad {
+    background: var(--po-danger-soft);
+    border-color: var(--po-danger);
+}
+
+.vskill-banner-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pm-space-2);
+}
+
+.vskill-verdict {
+    font-family: var(--po-font-display);
+    font-size: var(--pm-text-lg);
+}
+
+.vskill-scores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pm-space-2);
+}
+
+.vskill-summary {
+    margin: 0;
+    color: var(--po-text);
+}
+
+/* ---- Detailed metric tiles ---- */
+
+.vskill-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--pm-space-2);
+    margin: 0 0 var(--pm-space-4);
+}
+
+.vskill-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0.65rem 0.75rem;
+    border-radius: var(--po-radius-sm);
+    border: 1px solid var(--pm-border);
+    background: var(--pm-surface-alt);
+}
+
+.vskill-metric dt {
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+    font-weight: 600;
+}
+
+.vskill-metric dd {
+    margin: 0;
+    font-family: var(--po-font-display);
+    font-size: var(--pm-text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--pm-fg);
+}
+
+.vskill-metric-sub {
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+}
+
+/* ---- Note-by-note table ---- */
+
+.vskill-table-heading {
+    margin: 0 0 var(--pm-space-2);
+}
+
+.vskill-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--pm-border);
+    border-radius: var(--po-radius-sm);
+}
+
+.vskill-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--pm-text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+.vskill-table th,
+.vskill-table td {
+    padding: 0.5rem 0.65rem;
+    text-align: left;
+    border-bottom: 1px solid var(--pm-border);
+    white-space: nowrap;
+}
+
+.vskill-table thead th {
+    background: var(--pm-surface-alt);
+    color: var(--pm-fg-muted);
+    font-weight: 600;
+    font-size: var(--pm-text-xs);
+}
+
+.vskill-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.vskill-table .note-cell {
+    font-weight: 600;
+}
+
+.vskill-table .num {
+    font-family: var(--po-font-mono);
+    font-size: var(--pm-text-xs);
+}
+
+.vskill-rhythm-tag {
+    font-weight: 400;
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+    margin-left: 4px;
+}
+
+.vskill-history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--pm-space-2);
+    margin-bottom: var(--pm-space-2);
+}
+
+.vskill-history-stats {
+    font-size: var(--pm-text-sm);
+    color: var(--pm-fg-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    .vskill-controls {
+        gap: 0.45rem;
+    }
+
+    .vskill-controls ::deep .rz-button {
+        flex: 1 1 8rem;
+    }
+
+    .vskill-controls ::deep .vskill-click {
+        margin-left: 0;
+    }
+
+    .vskill-notes {
+        gap: 0.3rem;
+    }
+
+    .vskill-note {
+        padding: 0.4rem 0.2rem;
+    }
+
+    .vskill-note-label {
+        font-size: var(--pm-text-md);
+    }
+
+    .vskill-plot {
+        height: 120px;
+    }
+}

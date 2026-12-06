@@ -173,6 +173,11 @@
                 <div class="pm-skeleton take-skeleton" aria-hidden="true"></div>
             }
         </RadzenTabsItem>
+        <RadzenTabsItem Text="Voice test">
+            @* 5-note slow pitch & timing test: plays 5 notes with half/whole rhythms, counts in,
+               records your hum, and judges intonation (cents) and timing (ms) server-side. *@
+            <VoiceSkillTest @ref="_voiceTest" Disabled="@(_state is TakeState.CountingIn or TakeState.Recording)" Started="@StopForSubTabAsync" />
+        </RadzenTabsItem>
         <RadzenTabsItem Text="@TakesTabLabel">
             @* Voice type and strongest note from the takes below, worded server-side. Here rather than on
                the Sing tab: it is a reading of those takes, and beside the backing it pushed the take

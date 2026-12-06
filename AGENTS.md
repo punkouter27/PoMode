@@ -107,8 +107,8 @@ dotnet format PoMode.slnx --verify-no-changes && dotnet test tests/PoMode.Unit &
 |---|---|---|
 | Format | `dotnet format PoMode.slnx --verify-no-changes` | nothing |
 | Build | `dotnet build PoMode.slnx -c Release` (warnings are errors) | kill a running `PoMode.Api` first (DLL locks) |
-| Unit | `dotnet test tests/PoMode.Unit` (94) | nothing |
-| Integration | `dotnet test tests/PoMode.Integration` (40) | nothing: in-process host + temp folders, no Docker |
+| Unit | `dotnet test tests/PoMode.Unit` (98) | nothing |
+| Integration | `dotnet test tests/PoMode.Integration` (42) | nothing: in-process host + temp folders, no Docker |
 | E2EAPI | `dotnet test tests/PoMode.E2EAPI` (25) | nothing (in-process host) |
 | E2EUI | `pwsh scripts/run-e2eui.ps1` (25) | publishes `-c Release` (trimmed, as deployed) to a temp folder, installs Playwright Chromium, runs the suite with `POMODE_E2EUI_APP_DIR` so the fixture boots the published app on :5199/:5200/:5201, stops it and deletes the folder. `pwsh scripts/get-models.ps1` first warms `models/`. Quick loop on the Debug build: `dotnet test tests/PoMode.E2EUI` |
 | Run locally | `dotnet run --project src/PoMode.Api` → http://localhost:5000 (`/diag`, `/health/live`) | nothing (file-system storage by default) |
@@ -153,8 +153,8 @@ dotnet run scripts/layout-audit.cs -- compare before after notes.md name   # one
 
 | Tier | Tests | In CI | Needs |
 |---|---|---|---|
-| `tests/PoMode.Unit` | 94 | yes | nothing |
-| `tests/PoMode.Integration` | 40 | yes | nothing (in-process host, temp-folder storage; no Docker). `DiagnosticsReportTests` makes live HTTP calls to the /diag services (capped at 4 s each) |
+| `tests/PoMode.Unit` | 98 | yes | nothing |
+| `tests/PoMode.Integration` | 42 | yes | nothing (in-process host, temp-folder storage; no Docker). `DiagnosticsReportTests` makes live HTTP calls to the /diag services (capped at 4 s each) |
 | `tests/PoMode.E2EAPI` | 25 | no | nothing (in-process host) |
 | `tests/PoMode.E2EUI` | 25 | no | `pwsh scripts/run-e2eui.ps1` (Release publish). Playwright Chromium; without it every test SKIPS with one clear message (`BrowserFact`) |
 

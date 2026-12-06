@@ -1,0 +1,255 @@
+@using PoMode.Shared.Analysis
+@using PoMode.Client.Services
+@inject AnalysisClient Analysis
+@inject IJSRuntime JS
+@inject BrowserPrefs Prefs
+@inject SessionState Session
+@implements IAsyncDisposable
+
+@* 5-note voice skill test: plays 5 slow notes with varied half/whole rhythms, counts you in over
+   4 beats at the same tempo, records you humming them back with a steady metronome pulse by
+   default, judges pitch strictly in the exact octave and timing in milliseconds, and saves your
+   scores on the server under your initials so progress follows across devices. *@
+<div class="vskill" data-vskill-state="@_phase">
+    <RadzenCard class="vskill-card">
+        <div class="vskill-head">
+            <h2 class="rz-text-h6 vskill-title">5-note voice skill test</h2>
+            <p class="vskill-intro">Listen to 5 slow notes (half and whole notes), then hum them back in the exact octave right after the 4 count-in clicks.</p>
+        </div>
+
+        <div class="vskill-controls">
+            <div class="vskill-picker">
+                <span class="pm-label" id="vskill-diff-label">Difficulty</span>
+                <RadzenDropDown TValue="VoiceSkillDifficulty" Data="@DifficultyOptions" TextProperty="Label" ValueProperty="Value"
+                                Value="@_difficulty" Change="@(value => OnDifficultyChangedAsync((VoiceSkillDifficulty)value!))"
+                                Disabled="@Busy" aria-labelledby="vskill-diff-label" id="vskill-difficulty" class="vskill-select" />
+            </div>
+
+            <div class="vskill-picker">
+                <span class="pm-label" id="vskill-range-label">Range</span>
+                <RadzenDropDown TValue="VoiceSkillRange" Data="@RangeOptions" TextProperty="Label" ValueProperty="Value"
+                                Value="@_range" Change="@(value => OnRangeChangedAsync((VoiceSkillRange)value!))"
+                                Disabled="@Busy" aria-labelledby="vskill-range-label" id="vskill-range" class="vskill-select" />
+            </div>
+
+            <RadzenButton Text="@(_phase == TestPhase.Previewing ? "Stop notes" : "Hear 5 notes")"
+                          Icon="@(_phase == TestPhase.Previewing ? "stop" : "volume_up")"
+                          ButtonStyle="ButtonStyle.Light" Disabled="@(Disabled || _phase is TestPhase.Playing or TestPhase.CountingIn or TestPhase.Recording or TestPhase.Judging || _challenge is null)"
+                          Click="@TogglePreviewAsync" id="vskill-hear" />
+
+            @if (_phase is TestPhase.Playing or TestPhase.CountingIn or TestPhase.Recording)
+            {
+                @if (_phase == TestPhase.Recording)
+                {
+                    <RadzenButton Text="Finish now" Icon="stop_circle" ButtonStyle="ButtonStyle.Danger"
+                                  Click="@FinishEarlyAsync" id="vskill-stop" />
+                }
+                <RadzenButton Text="Cancel" Icon="close" ButtonStyle="ButtonStyle.Light"
+                              Click="@CancelAsync" id="vskill-cancel" />
+            }
+            else
+            {
+                <RadzenButton Text="@(_result is null ? "Start voice test" : "Try again")"
+                              Icon="mic" ButtonStyle="ButtonStyle.Primary"
+                              Disabled="@(Disabled || Busy || _challenge is null)"
+                              Click="@StartTestAsync" id="vskill-start" />
+            }
+
+            <RadzenButton Text="New 5 notes" Icon="casino" ButtonStyle="ButtonStyle.Light"
+                          Disabled="@(Disabled || Busy)" Click="@NewChallengeAsync" id="vskill-new"
+                          title="Generate a fresh 5-note phrase at this difficulty and range" />
+
+            <RadzenButton Text="Metronome" Icon="av_timer"
+                          ButtonStyle="@(_withClick ? ButtonStyle.Primary : ButtonStyle.Light)"
+                          Variant="@(_withClick ? Variant.Flat : Variant.Filled)"
+                          Shade="@(_withClick ? Shade.Lighter : Shade.Default)"
+                          aria-pressed="@(_withClick ? "true" : "false")"
+                          Disabled="@Busy" Click="@ToggleClickAsync" id="vskill-click" class="vskill-click"
+                          title="@(_withClick ? "Metronome on: steady beat click plays while you hum" : "Metronome off: count-in clicks only")" />
+        </div>
+
+        @if (_challenge is { } challenge)
+        {
+            @if (_phase != TestPhase.Idle)
+            {
+                <div class="vskill-status @PhaseCssClass" role="status" aria-live="polite" data-testid="vskill-status">
+                    @if (_phase == TestPhase.Recording)
+                    {
+                        <span class="vskill-dot" aria-hidden="true"></span>
+                    }
+                    <span>@StatusMessage</span>
+                </div>
+            }
+
+            @* The 5 target notes in order: note name + Half/Whole rhythm (and cent offset after judging). *@
+            <ol class="vskill-notes" aria-label="The 5 target notes">
+                @for (var i = 0; i < challenge.Notes.Count; i++)
+                {
+                    var note = challenge.Notes[i];
+                    var judged = _result is { Notes.Count: > 0 } res && i < res.Notes.Count ? res.Notes[i] : null;
+                    var isActive = _activeNote == i && _phase is TestPhase.Previewing or TestPhase.Playing or TestPhase.Recording;
+                    <li class="vskill-note @(isActive ? "active" : "") @(note.Beats >= 4 ? "whole" : "half") @(judged is not null ? NoteBadgeClass(judged) : "")"
+                        aria-current="@(isActive ? "step" : null)" data-note-index="@note.Index">
+                        <span class="vskill-note-num">#@note.Index · @note.RhythmLabel</span>
+                        <strong class="vskill-note-label">@note.Label</strong>
+                        <span class="vskill-note-reading">@(judged is not null ? ShortReading(judged) : $"{note.Beats} beats")</span>
+                    </li>
+                }
+            </ol>
+
+            <div class="vskill-plot-wrap">
+                <canvas class="vskill-plot" @ref="_canvas" aria-hidden="true" data-testid="vskill-plot"></canvas>
+                <span class="vskill-plot-legend">target notes · your hum</span>
+            </div>
+
+            @if (_lastWav is { Length: > 0 } && _phase is TestPhase.Idle or TestPhase.Reviewing)
+            {
+                <div class="vskill-review-bar">
+                    <RadzenButton Text="@(_phase == TestPhase.Reviewing ? "Stop playback" : "Hear your take vs. notes")"
+                                  Icon="@(_phase == TestPhase.Reviewing ? "stop" : "headphones")"
+                                  ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                  Click="@ToggleReviewAsync" id="vskill-review" />
+                    <VoiceTiming Id="vskill-timing" Ms="@_nudgeMs" MsChanged="@SetNudgeAsync"
+                                 BeforeMeasure="@CancelAsync" Disabled="@Busy" />
+                </div>
+            }
+            else if (_phase == TestPhase.Idle)
+            {
+                <VoiceTiming Id="vskill-timing-prompt" Prompt="true" Ms="@_nudgeMs" MsChanged="@SetNudgeAsync"
+                             BeforeMeasure="@CancelAsync" Disabled="@(Disabled || Busy)" />
+            }
+        }
+        else if (_error is null)
+        {
+            <div class="pm-skeleton vskill-skeleton" aria-hidden="true"></div>
+        }
+
+        @if (_error is { } error)
+        {
+            <p class="pm-inline-error" role="alert">@error</p>
+        }
+    </RadzenCard>
+
+    @if (_result is { } result)
+    {
+        <RadzenCard class="vskill-results" data-testid="vskill-results">
+            <div class="vskill-banner @BannerTone(result)" role="status">
+                <div class="vskill-banner-head">
+                    <strong class="vskill-verdict">@result.Verdict</strong>
+                    <div class="vskill-scores" aria-label="Scores">
+                        <span class="po-badge @ScorePillClass(result.OverallScore)" data-testid="vskill-overall">Overall @result.OverallScore/100</span>
+                        <span class="po-badge @ScorePillClass(result.PitchScore)" data-testid="vskill-pitch-score">Pitch @result.PitchScore/100</span>
+                        <span class="po-badge @ScorePillClass(result.TimingScore)" data-testid="vskill-timing-score">Timing @result.TimingScore/100</span>
+                    </div>
+                </div>
+                <p class="vskill-summary">@result.Summary</p>
+            </div>
+
+            <dl class="vskill-metrics" aria-label="Pitch and timing summary">
+                <div class="vskill-metric">
+                    <dt>Avg pitch error</dt>
+                    <dd data-testid="vskill-avg-cents">@FormatCents(result.AverageAbsPitchErrorCents)</dd>
+                    <span class="vskill-metric-sub">@PitchTendency(result.MeanSignedPitchOffsetCents)</span>
+                </div>
+                <div class="vskill-metric">
+                    <dt>Avg timing error</dt>
+                    <dd data-testid="vskill-avg-ms">@FormatMs(result.AverageAbsTimingErrorMs)</dd>
+                    <span class="vskill-metric-sub">@TimingTendency(result.MeanSignedTimingOffsetMs)</span>
+                </div>
+                <div class="vskill-metric">
+                    <dt>Hold length error</dt>
+                    <dd>@FormatMs(result.AverageDurationErrorMs)</dd>
+                    <span class="vskill-metric-sub">half vs. whole note accuracy</span>
+                </div>
+                <div class="vskill-metric">
+                    <dt>Notes matched</dt>
+                    <dd>@result.NotesHit / @result.TotalNotes</dd>
+                    <span class="vskill-metric-sub">@result.InTuneCount in tune · @result.OnTimeCount on time</span>
+                </div>
+            </dl>
+
+            <h3 class="pm-label vskill-table-heading">Note-by-note breakdown</h3>
+            <div class="vskill-table-wrap">
+                <table class="vskill-table" aria-label="Note-by-note pitch and timing results">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Target</th>
+                            <th scope="col">You hummed</th>
+                            <th scope="col">Pitch offset</th>
+                            <th scope="col">Timing</th>
+                            <th scope="col">Hold</th>
+                            <th scope="col">Result</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in result.Notes)
+                        {
+                            <tr>
+                                <td class="num">@row.Index</td>
+                                <td class="note-cell">@row.TargetLabel <span class="vskill-rhythm-tag">@row.RhythmLabel</span></td>
+                                <td class="note-cell">@(row.Detected ? row.SungLabel : "—")</td>
+                                <td class="num">@FormatSignedCents(row.PitchOffsetCents)</td>
+                                <td class="num">@FormatSignedMs(row.TimingOffsetMs)</td>
+                                <td class="num">@FormatHold(row.ActualDurationSec, row.DurationOffsetMs)</td>
+                                <td>
+                                    <span class="po-badge @NotePillClass(row)">@row.Verdict</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </RadzenCard>
+    }
+
+    @if (_history is { TotalAttempts: > 0 } history)
+    {
+        <RadzenCard class="vskill-history" data-testid="vskill-history">
+            <div class="vskill-history-head">
+                <h3 class="pm-label vskill-table-heading">Your voice test history</h3>
+                <span class="vskill-history-stats">
+                    @history.TotalAttempts @(history.TotalAttempts == 1 ? "attempt" : "attempts")
+                    · Best <strong>@history.BestScore/100</strong>
+                    @if (history.AverageScore is { } avg)
+                    {
+                        <span> · Avg @($"{avg:0.#}/100")</span>
+                    }
+                    @if (history.BestAvgCents is { } bestCents)
+                    {
+                        <span> · Best avg @($"{bestCents:0.#}¢")</span>
+                    }
+                </span>
+            </div>
+            <div class="vskill-table-wrap">
+                <table class="vskill-table" aria-label="Recent voice skill test attempts">
+                    <thead>
+                        <tr>
+                            <th scope="col">When</th>
+                            <th scope="col">Level</th>
+                            <th scope="col">Overall</th>
+                            <th scope="col">Pitch</th>
+                            <th scope="col">Timing</th>
+                            <th scope="col">Avg cents off</th>
+                            <th scope="col">Avg timing off</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in history.Recent)
+                        {
+                            <tr>
+                                <td class="num">@item.TakenAt.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                <td>@item.Difficulty · @item.Range</td>
+                                <td><span class="po-badge @ScorePillClass(item.OverallScore)">@item.OverallScore/100</span></td>
+                                <td class="num">@item.PitchScore/100</td>
+                                <td class="num">@item.TimingScore/100</td>
+                                <td class="num">@FormatCents(item.AverageAbsPitchErrorCents)</td>
+                                <td class="num">@FormatMs(item.AverageAbsTimingErrorMs)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </RadzenCard>
+    }
+</div>

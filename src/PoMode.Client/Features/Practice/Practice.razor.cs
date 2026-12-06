@@ -18,7 +18,7 @@ public partial class Practice
     /// <summary>A song page's loop (<see cref="SongLoops"/>): sing over the song's own chords.</summary>
     [SupplyParameterFromQuery] public string? Loop { get; set; }
 
-    /// <summary>The tab's address: none for Sing, "takes" or "jam" (<see cref="TabPaths"/>).</summary>
+    /// <summary>The tab's address: none for Sing, "voice-test", "takes" or "jam" (<see cref="TabPaths"/>).</summary>
     [Parameter] public string? Tab { get; set; }
 
     /// <summary>Where a take is in its cycle — one answer to "what is happening" rather than four
@@ -33,10 +33,12 @@ public partial class Practice
     /// time, so this bounds memory rather than musical patience.</summary>
     private const double MaxTakeSeconds = 300.0;
 
-    /// <summary>The jam is the third tab.</summary>
-    private const int JamTab = 2;
+    /// <summary>The voice test is the second tab; the jam is the fourth.</summary>
+    private const int VoiceTestTab = 1;
+    private const int JamTab = 3;
 
     private IJSObjectReference? _hum;
+    private VoiceSkillTest? _voiceTest;
     private ChordJam? _jam;
     private int _tab;
 
@@ -44,12 +46,13 @@ public partial class Practice
     private string TakesTabLabel => _history is { Takes.Count: > 0 } history ? $"Your takes ({history.Takes.Count})" : "Your takes";
 
     /// <summary>Each tab's address under /practice, in tab order.</summary>
-    private static readonly string[] TabPaths = ["practice", "practice/takes", "practice/jam"];
+    private static readonly string[] TabPaths = ["practice", "practice/voice-test", "practice/takes", "practice/jam"];
 
     /// <summary>The tab the address names.</summary>
     private int TabFromAddress => Tab?.ToLowerInvariant() switch
     {
-        "takes" => 1,
+        "voice-test" => VoiceTestTab,
+        "takes" => 2,
         "jam" => JamTab,
         _ => 0,
     };
@@ -64,14 +67,22 @@ public partial class Practice
         Navigation.NavigateTo(TabPaths[index]);
     }
 
-    /// <summary>A jam left behind on a hidden tab would keep strumming under whatever is shown.</summary>
+    /// <summary>A jam or voice test left running on a hidden tab would keep playing under whatever is shown.</summary>
     private async Task SwitchTabAsync(int index)
     {
+        if (_tab == VoiceTestTab && index != VoiceTestTab && _voiceTest is not null)
+        {
+            await _voiceTest.StopAsync();
+        }
         if (_tab == JamTab && index != JamTab && _jam is not null)
         {
             await _jam.StopAsync();
         }
         _tab = index;
+        if (index == VoiceTestTab && _voiceTest is not null)
+        {
+            await _voiceTest.RefreshCanvasAsync();
+        }
     }
     private IJSObjectReference? _player;
     private IJSObjectReference? _plot;
@@ -672,9 +683,13 @@ public partial class Practice
     }
 
     /// <summary>Every way this page starts its own chords (preview, take, review) comes through here,
-    /// so it is where the jam's strumming is stopped: two loops on one clock would play over each other.</summary>
+    /// so it is where the jam and voice test are stopped: two loops on one clock would play over each other.</summary>
     private async Task EnsurePlayerAsync()
     {
+        if (_voiceTest is not null)
+        {
+            await _voiceTest.StopAsync();
+        }
         if (_jam is not null)
         {
             await _jam.StopAsync();
@@ -683,9 +698,26 @@ public partial class Practice
         _player ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/player/modal-player.js");
     }
 
-    /// <summary>The jam is starting: the page's own chords stop first, whichever of them is playing.</summary>
+    /// <summary>The jam is starting: the page's own chords and voice test stop first.</summary>
     private async Task StopForJamAsync()
     {
+        if (_voiceTest is not null)
+        {
+            await _voiceTest.StopAsync();
+        }
+        if (_previewing || _reviewing)
+        {
+            await StopEverythingAsync();
+        }
+    }
+
+    /// <summary>The voice test is starting: the page's own chords and jam stop first.</summary>
+    private async Task StopForSubTabAsync()
+    {
+        if (_jam is not null)
+        {
+            await _jam.StopAsync();
+        }
         if (_previewing || _reviewing)
         {
             await StopEverythingAsync();

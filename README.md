@@ -19,7 +19,7 @@ The rules, the decisions and the commands are in [`AGENTS.md`](AGENTS.md).
   the mobile app.
 - `src/PoMode.Mobile/` is the native .NET MAUI app (outside the solution; `scripts/ci-checks.ps1`
   builds it).
-- `tests/` contains Unit (94), Integration (40), E2E API (25) and Playwright E2E UI (25, run against the Release publish by `pwsh scripts/run-e2eui.ps1`) projects.
+- `tests/` contains Unit (98), Integration (42), E2E API (25) and Playwright E2E UI (25, run against the Release publish by `pwsh scripts/run-e2eui.ps1`) projects.
 
 The solution is `PoMode.slnx`. `AGENTS.md` is the detailed guide: the Po web standard this repo
 follows, the architecture, constraints, test tiers and development workflow.
@@ -64,8 +64,8 @@ target on every push (never blocking the deploy), and by hand:
 - **Practice:** pick a home note, mode and chords and sing over them. The phone tracks your pitch
   (YIN) and draws your line over the chord tones live, with a vibrato readout. The take goes to
   `/api/modal-melodies/hum`. A Bluetooth LE or USB MIDI keyboard can play the take instead.
-  Also on Practice: earlier takes and your range, and the guitar jam (strummed on the phone,
-  sing over it).
+  Also on Practice: the 5-note voice skill test (`/practice/voice-test`, backed by `/api/voice-skill`),
+  earlier takes and your range, and the guitar jam (strummed on the phone, sing over it).
 - **Drone and click:** a drone on any note and a metronome that keep playing with the screen
   locked, with play/pause and ±5 BPM on the lock screen.
 - **Mode Lab:** generate, play (`/api/modal-melodies/wav`), describe a change in words, analyse

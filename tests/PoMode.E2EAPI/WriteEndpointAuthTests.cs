@@ -59,6 +59,7 @@ public sealed class WriteEndpointAuthTests : IDisposable
         "/api/modal-melodies/midi",
         "/api/modal-melodies/progressions",
         "/api/modal-melodies/wav",
+        "/api/voice-skill/challenge",
         "/auth/guest",
         "/auth/logout",
         "/health",

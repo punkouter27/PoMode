@@ -486,6 +486,74 @@ public static class Render
         return (ToWav(mix), countInBeats * beat);
     }
 
+    /// <summary>Clean zero-vibrato preview of the 5 slow voice-skill target notes.</summary>
+    public static byte[] VoiceSkillPreview(IReadOnlyList<VoiceSkillTargetNote> notes, double totalSec)
+    {
+        float[] mix = new float[(int)((totalSec + 0.4) * Rate)];
+        foreach (VoiceSkillTargetNote n in notes)
+        {
+            PureReferenceTone(mix, n.StartSec, n.DurationSec, n.MidiPitch, 0.30);
+        }
+
+        return ToWav(mix);
+    }
+
+    /// <summary>
+    /// Full 5-note voice skill session rendered as one continuous WAV so playback and mic capture stay
+    /// locked to one clock: (1) 5 slow reference notes, (2) 4 count-in clicks at <paramref name="beatSec"/>,
+    /// (3) recording window with optional metronome clicks on every beat (pitched at 1300/2000 Hz,
+    /// above YIN's vocal ceiling).
+    /// </summary>
+    public static (byte[] Wav, double RecordStartSec, double RecordEndSec) VoiceSkillSession(
+        IReadOnlyList<VoiceSkillTargetNote> notes, double totalSec, double beatSec, bool withClick)
+    {
+        const int countInBeats = 4;
+        const double graceSec = 0.45;
+        double playStart = 0.15;
+        double countInStart = playStart + totalSec;
+        double recordStart = countInStart + (countInBeats * beatSec);
+        double recordEnd = recordStart + totalSec + graceSec;
+
+        float[] mix = new float[(int)((recordEnd + 0.25) * Rate)];
+        foreach (VoiceSkillTargetNote n in notes)
+        {
+            PureReferenceTone(mix, playStart + n.StartSec, n.DurationSec, n.MidiPitch, 0.30);
+        }
+
+        for (int b = 0; b < countInBeats; b++)
+        {
+            Click(mix, countInStart + (b * beatSec), b == 0);
+        }
+
+        if (withClick)
+        {
+            int beats = (int)Math.Ceiling(totalSec / beatSec);
+            for (int b = 0; b < beats; b++)
+            {
+                Click(mix, recordStart + (b * beatSec), b % 4 == 0);
+            }
+        }
+
+        return (ToWav(mix), recordStart, recordEnd);
+    }
+
+    /// <summary>Warm sine + subtle 2nd harmonic with zero vibrato so the target pitch is unmistakable.</summary>
+    private static void PureReferenceTone(float[] mix, double start, double dur, int midi, double level)
+    {
+        double hz = Notes.Hz(midi);
+        int from = (int)(start * Rate);
+        int to = Math.Min(mix.Length, (int)((start + dur + 0.08) * Rate));
+        for (int i = Math.Max(0, from); i < to; i++)
+        {
+            double t = (i - from) / (double)Rate;
+            double attack = Math.Min(1.0, t / 0.03);
+            double release = t > dur ? Math.Exp(-(t - dur) * 35.0) : 1.0;
+            double env = attack * release;
+            double x = 2.0 * Math.PI * hz * t;
+            mix[i] += (float)(level * env * (Math.Sin(x) + (0.14 * Math.Sin(2.0 * x))));
+        }
+    }
+
     private static void Tone(float[] mix, double start, double dur, int midi, double level)
     {
         double hz = Notes.Hz(midi);

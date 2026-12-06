@@ -346,6 +346,43 @@ public class AnalysisClient(HttpClient http)
         => http.GetFromJsonAsync(Url($"api/chord-jams/takes?song={JamSongs.Fingerprint(song)}&title={Uri.EscapeDataString(song.Title ?? "")}"),
             Json.TakeHistoryDto);
 
+    // ---- Voice skill test ------------------------------------------------------------------------
+
+    /// <summary>A slow 5-note melody challenge with varied half/whole rhythms in the chosen register and difficulty.</summary>
+    public Task<VoiceSkillChallengeDto?> GetVoiceSkillChallengeAsync(
+        VoiceSkillRange range = VoiceSkillRange.Medium,
+        VoiceSkillDifficulty difficulty = VoiceSkillDifficulty.Easy,
+        int? seed = null)
+    {
+        var query = seed is { } value
+            ? string.Create(CultureInfo.InvariantCulture, $"api/voice-skill/challenge?range={range}&difficulty={difficulty}&seed={value}")
+            : $"api/voice-skill/challenge?range={range}&difficulty={difficulty}";
+        return http.GetFromJsonAsync(Url(query), Json.VoiceSkillChallengeDto);
+    }
+
+    /// <summary>Judges a hummed WAV recording against the 5 target notes for pitch accuracy and timing,
+    /// and saves the attempt under the caller's initials.</summary>
+    public async Task<(VoiceSkillResultDto? Result, string? Error)> EvaluateVoiceSkillAsync(
+        byte[] wavBytes,
+        IReadOnlyList<VoiceSkillTargetNote> targets,
+        VoiceSkillDifficulty difficulty = VoiceSkillDifficulty.Easy,
+        VoiceSkillRange range = VoiceSkillRange.Medium)
+    {
+        using var content = WavForm(wavBytes, "voice-skill.wav");
+        var list = targets as List<VoiceSkillTargetNote> ?? [.. targets];
+        content.Add(new StringContent(JsonSerializer.Serialize(list, Json.ListVoiceSkillTargetNote)), "targets");
+        content.Add(new StringContent(difficulty.ToString()), "difficulty");
+        content.Add(new StringContent(range.ToString()), "range");
+        using var response = await http.PostAsync(Url("api/voice-skill/evaluate"), content);
+        return response.IsSuccessStatusCode
+            ? (await response.Content.ReadFromJsonAsync(Json.VoiceSkillResultDto), null)
+            : (null, await ReasonAsync(response));
+    }
+
+    /// <summary>The caller's saved voice skill test history and personal bests across devices.</summary>
+    public Task<VoiceSkillHistoryDto?> GetVoiceSkillHistoryAsync()
+        => http.GetFromJsonAsync(Url("api/voice-skill/history"), Json.VoiceSkillHistoryDto);
+
     // ---- Helpers ---------------------------------------------------------------------------------
 
     /// <summary>

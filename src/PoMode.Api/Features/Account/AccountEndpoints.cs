@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using PoMode.Api.Features.Analysis;
 using PoMode.Api.Features.Auth;
 using PoMode.Api.Features.Push;
+using PoMode.Api.Features.VoiceSkill;
 using PoMode.Api.Platform;
 
 namespace PoMode.Api.Features.Account;
@@ -64,7 +65,7 @@ public static class AccountEndpoints
         // than greeting them with the demo again.
         group.MapDelete("/data", async Task<Results<Ok<int>, NotFound>> (
             HttpContext context, JobStore store, JobCancellationRegistry cancellations,
-            PushSubscriptionStore push, CancellationToken ct) =>
+            PushSubscriptionStore push, VoiceSkillHistoryStore voiceSkill, CancellationToken ct) =>
         {
             if (PoUser.IdOf(context.User) is not { } owner)
             {
@@ -80,6 +81,7 @@ public static class AccountEndpoints
                 }
             }
             await push.RemoveAllAsync(owner, ct);
+            await voiceSkill.RemoveAllAsync(owner, ct);
             return TypedResults.Ok(deleted);
         });
 

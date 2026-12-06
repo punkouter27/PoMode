@@ -122,11 +122,11 @@ public sealed class LivePlot : IDrawable
 /// The web's Practice page: sing (or play a MIDI keyboard) over chords and find out what mode you sang; your earlier
 /// takes and your range; the guitar jam; and the phone-only drone/metronome that keeps going with the screen locked.
 /// </summary>
-public sealed class PracticePage : ContentPage, IDisposable
+public sealed partial class PracticePage : ContentPage, IDisposable
 {
     private const int CountInBeats = 4;
     private const double MaxTakeSeconds = 300;
-    private static readonly string[] TabNames = ["Sing", "Takes", "Guitar jam", "Drone"];
+    private static readonly string[] TabNames = ["Sing", "Voice test", "Takes", "Guitar jam", "Drone"];
     private readonly MobileApi _api;
     private readonly IMicrophone _mic;
     private readonly ITrackPlayerFactory _players;
@@ -211,6 +211,7 @@ public sealed class PracticePage : ContentPage, IDisposable
             _ = StopTakeAsync();
         }
 
+        StopVoiceSkillPlayback();
         _player?.Pause();
         _review?.Pause();
     }
@@ -220,7 +221,7 @@ public sealed class PracticePage : ContentPage, IDisposable
         _tabs.Clear();
         _tabs.Add(Ui.Tabs(TabNames, _tab, name =>
         {
-            if (_recording)
+            if (_recording || _vskillRunning)
             {
                 return;
             }
@@ -238,6 +239,7 @@ public sealed class PracticePage : ContentPage, IDisposable
             _body.Content = _tab switch
             {
                 "Sing" => await SingAsync(),
+                "Voice test" => await VoiceTestAsync(),
                 "Takes" => await TakesAsync(),
                 "Guitar jam" => Jam(),
                 _ => Drone(),
@@ -929,7 +931,9 @@ public sealed class PracticePage : ContentPage, IDisposable
 
     public void Dispose()
     {
+        StopVoiceSkillPlayback();
         _take.Dispose();
+        _vskillPcm.Dispose();
         _player?.Dispose();
         _review?.Dispose();
     }

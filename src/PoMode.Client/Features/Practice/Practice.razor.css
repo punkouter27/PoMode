@@ -214,6 +214,8 @@
 
     .practice ::deep .practice-tabs .rz-tabview-nav li a {
         padding-block: 0.45rem;
+        padding-inline: 0.55rem;
+        font-size: var(--pm-text-sm);
     }
 
     .practice ::deep .practice-description {

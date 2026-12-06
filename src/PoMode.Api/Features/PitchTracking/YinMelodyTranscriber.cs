@@ -3,6 +3,10 @@ using PoMode.Shared.Analysis;
 
 namespace PoMode.Api.Features.PitchTracking;
 
+/// <summary>One YIN frame along a continuous pitch track: timestamp, fractional MIDI (null when
+/// unvoiced or silent), and frame RMS loudness.</summary>
+public readonly record struct PitchFrame(double TimeSec, double? MidiPitch, double Rms);
+
 /// <summary>
 /// Free, model-less monophonic melody transcription: the classic YIN pitch estimator
 /// (de Cheveigné &amp; Kawahara 2002) — cumulative-mean-normalised difference with the paper's dip
@@ -20,6 +24,9 @@ public static class YinMelodyTranscriber
 
     /// <summary>~23 ms hop → ~43 estimates per second.</summary>
     private const int HopSize = 512;
+
+    /// <summary>Duration between consecutive frames in seconds (~23.2 ms).</summary>
+    public const double HopSeconds = HopSize / (double)TargetSampleRate;
 
     /// <summary>D2 — below any melodic vocal; keeps the lag search bounded.</summary>
     private const double MinFrequencyHz = 73.4;
@@ -48,6 +55,30 @@ public static class YinMelodyTranscriber
     /// </param>
     public static IReadOnlyList<NoteEvent> Transcribe(AudioBuffer buffer, double tuningOffsetCents = 0.0)
     {
+        var (midis, rmsPerFrame) = AnalyzeFrames(buffer, tuningOffsetCents, SilenceRms);
+        return midis.Length == 0 ? [] : Segment(midis, rmsPerFrame);
+    }
+
+    /// <summary>
+    /// Dense continuous pitch track (one frame every ~23 ms), median-smoothed and tuning-corrected.
+    /// Used by the voice skill evaluator to measure exact pitch deviation in cents and onset timing
+    /// in milliseconds without quantising to whole semitones first.
+    /// </summary>
+    public static IReadOnlyList<PitchFrame> TrackFrames(
+        AudioBuffer buffer, double tuningOffsetCents = 0.0, double silenceRms = SilenceRms)
+    {
+        var (midis, rmsPerFrame) = AnalyzeFrames(buffer, tuningOffsetCents, silenceRms);
+        var frames = new PitchFrame[midis.Length];
+        for (var i = 0; i < midis.Length; i++)
+        {
+            frames[i] = new PitchFrame(i * HopSeconds, midis[i], rmsPerFrame[i]);
+        }
+        return frames;
+    }
+
+    private static (double?[] Midis, double[] Rms) AnalyzeFrames(
+        AudioBuffer buffer, double tuningOffsetCents, double silenceRms)
+    {
         var mono = AudioDecoder.ToMono(buffer);
         if (mono.SampleRate != TargetSampleRate)
         {
@@ -60,7 +91,7 @@ public static class YinMelodyTranscriber
         var frameSpan = WindowSize + tauMax;
         if (samples.Length < frameSpan)
         {
-            return [];
+            return ([], []);
         }
 
         var frameCount = ((samples.Length - frameSpan) / HopSize) + 1;
@@ -72,7 +103,7 @@ public static class YinMelodyTranscriber
         {
             var start = frame * HopSize;
             rmsPerFrame[frame] = Rms(samples, start, WindowSize);
-            if (rmsPerFrame[frame] < SilenceRms)
+            if (rmsPerFrame[frame] < silenceRms)
             {
                 continue;
             }
@@ -95,7 +126,7 @@ public static class YinMelodyTranscriber
             }
         }
 
-        return Segment(midis, rmsPerFrame);
+        return (midis, rmsPerFrame);
     }
 
     /// <summary>
