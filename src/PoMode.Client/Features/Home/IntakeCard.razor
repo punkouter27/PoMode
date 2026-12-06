@@ -23,19 +23,14 @@
         }
         <RadzenText TextStyle="TextStyle.H6" TagName="TagName.H1" Text="@(Compact ? "Add a track" : "Drop a track, get the theory")" />
         <p class="upload-hero-sub">.mp3, .wav or .m4a · up to 100 MB</p>
-        @* A plain file input dressed as a Radzen button rather than RadzenUpload: RadzenUpload POSTs
-           the file itself in one request, and the point here is that the bytes go over tus so a
-           dropped connection resumes instead of restarting. The input covers the button, so a click
-           or a dropped file both land on it. *@
+        @* RadzenUpload in manual mode (Auto="false"): renders the Radzen file button and hands the
+           selected file to resumable-upload.js so uploads stream over tus and resume on drops. *@
         <div class="intake-actions">
-            <label class="rz-button rz-button-md rz-variant-filled rz-primary rz-shade-default upload-choose"
-                   data-upload-state="@(_uploading ? (_uploadResuming ? "resuming" : "uploading") : "idle")">
-                <RadzenIcon Icon="upload_file" />
-                <span>Choose a song</span>
-                <input type="file" class="upload-input" accept="audio/*,.mp3,.wav,.m4a"
-                       aria-label="Choose a song" disabled="@_uploading" aria-describedby="upload-pick-error"
-                       @ref="_fileInput" @onchange="OnFileChosenAsync" />
-            </label>
+            <RadzenUpload @ref="_upload" Auto="false" ShowFileList="false" Multiple="false"
+                          Accept="audio/*,.mp3,.wav,.m4a" ChooseText="Choose a song" Icon="upload_file"
+                          Disabled="@_uploading" Change="@OnFileChosenAsync"
+                          InputAttributes="@_uploadInputAttributes" class="upload-choose"
+                          data-upload-state="@(_uploading ? (_uploadResuming ? "resuming" : "uploading") : "idle")" />
             @if (!_recording)
             {
                 <RadzenButton Text="Record a song" Icon="mic" ButtonStyle="ButtonStyle.Light"
@@ -122,10 +117,17 @@
 
     [Parameter] public EventCallback<string> OnOpenDemo { get; set; }
 
+    private static readonly Dictionary<string, object> _uploadInputAttributes = new()
+    {
+        ["class"] = "upload-input",
+        ["aria-label"] = "Choose a song",
+        ["aria-describedby"] = "upload-pick-error",
+    };
+
     private string? _uploadError;
     private bool _uploading;
     private bool _uploadResuming;
-    private ElementReference _fileInput;
+    private RadzenUpload? _upload;
     private IJSObjectReference? _uploader;
     private IJSObjectReference? _recorder;
     private IJSObjectReference? _sfx;
@@ -182,19 +184,20 @@
 
     private string? _pickError;
 
-    private async Task OnFileChosenAsync()
+    private async Task OnFileChosenAsync(UploadChangeEventArgs _)
     {
-        if (_uploading)
+        if (_uploading || _upload is null)
         {
             return;
         }
         _uploader ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/upload/resumable-upload.js");
-        var (cancelled, error) = await AudioPick.CheckAsync(_uploader, _fileInput, FileValidator);
+        var (cancelled, error) = await AudioPick.CheckAsync(_uploader, _upload.Element, FileValidator);
         _pickError = error;
         if (!cancelled && error is null)
         {
-            await UploadAsync(_fileInput, name: null);
+            await UploadAsync(_upload.Element, name: null);
         }
+        await _upload.ClearFiles();
     }
 
     /// <summary>

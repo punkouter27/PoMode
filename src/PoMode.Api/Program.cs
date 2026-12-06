@@ -223,6 +223,9 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(
 
 var app = builder.Build();
 
+// Refuse any Azurite / local storage emulator configuration in every environment.
+JobBlobStorage.EnsureNotEmulator(app.Configuration);
+
 // Fail the deploy's health gate rather than the first job: without the account the blob mirror throws
 // on first use (JobBlobStorage), long after the slot has been swapped in. FileSystem mode needs none.
 if (app.Environment.IsProduction()

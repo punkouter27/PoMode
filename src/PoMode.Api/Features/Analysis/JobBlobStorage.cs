@@ -8,20 +8,48 @@ namespace PoMode.Api.Features.Analysis;
 public enum BlobMirrorStatus { Disabled, Connected, Unreachable }
 
 /// <summary>
-/// Durable blob mirror for the job folder — Azurite in Development, Azure Storage (Managed
-/// Identity via <c>Jobs:Storage:AccountUri</c>) in Production. The local job folder stays the
-/// fast working copy; every state/artifact write is mirrored here, and reads fall back to the
-/// mirror when the local copy is gone (restart, new host). <c>Jobs:Storage:Mode</c> is
-/// <c>Auto</c> (default: probe once at first use, run filesystem-only when unreachable) or
-/// <c>FileSystem</c> (mirror off). The probe result is cached for the process lifetime, so
-/// starting Azurite after the API requires an API restart to pick it up.
+/// Durable blob mirror for the job folder — real Azure Storage (via <c>Jobs:Storage:AccountUri</c>
+/// and <see cref="DefaultAzureCredential"/>) in every environment. Local storage emulators (Azurite /
+/// <c>UseDevelopmentStorage=true</c>) are explicitly refused. The local job folder stays the fast
+/// working copy; every state/artifact write is mirrored here, and reads fall back to the mirror when
+/// the local copy is gone (restart, new host). <c>Jobs:Storage:Mode</c> is <c>Auto</c> (default:
+/// probe once at first use, run filesystem-only when unreachable) or <c>FileSystem</c> (mirror off).
 /// </summary>
 public sealed class JobBlobStorage(
     IConfiguration configuration,
     IHostEnvironment environment,
     ILogger<JobBlobStorage> logger)
 {
-    public const string AzuriteConnectionString = "UseDevelopmentStorage=true";
+    private static readonly string[] ForbiddenEmulatorMarkers =
+    [
+        "UseDevelopmentStorage",
+        "devstoreaccount1",
+        "azurite",
+        "127.0.0.1:10000",
+        "127.0.0.1:10001",
+        "127.0.0.1:10002",
+        "localhost:10000",
+        "localhost:10001",
+        "localhost:10002",
+    ];
+
+    /// <summary>Refuses any Azurite or local storage emulator configuration.</summary>
+    public static void EnsureNotEmulator(IConfiguration configuration)
+    {
+        foreach (var key in new[] { "Jobs:Storage:AccountUri", "Jobs:Storage:ConnectionString" })
+        {
+            var value = configuration[key];
+            if (IsEmulatorSetting(value))
+            {
+                throw new InvalidOperationException(
+                    $"Storage emulator configuration in '{key}' is forbidden. Configure Jobs:Storage:AccountUri with a real Azure Storage account URL or set Jobs:Storage:Mode=FileSystem.");
+            }
+        }
+    }
+
+    public static bool IsEmulatorSetting(string? value)
+        => !string.IsNullOrWhiteSpace(value)
+           && ForbiddenEmulatorMarkers.Any(marker => value.Contains(marker, StringComparison.OrdinalIgnoreCase));
 
     private readonly object _gate = new();
     private Task<BlobContainerClient?>? _container;
@@ -172,7 +200,8 @@ public sealed class JobBlobStorage(
 
     public async Task<BlobMirrorStatus> ProbeAsync(CancellationToken ct)
     {
-        if (FileSystemOnly)
+        EnsureNotEmulator(configuration);
+        if (FileSystemOnly || (string.IsNullOrWhiteSpace(configuration["Jobs:Storage:AccountUri"]) && !environment.IsProduction()))
         {
             return BlobMirrorStatus.Disabled;
         }
@@ -203,22 +232,25 @@ public sealed class JobBlobStorage(
 
     private async Task<BlobContainerClient?> ConnectAsync()
     {
+        EnsureNotEmulator(configuration);
         if (FileSystemOnly)
         {
             return null;
         }
         var accountUri = configuration["Jobs:Storage:AccountUri"];
-        if (string.IsNullOrEmpty(accountUri) && environment.IsProduction())
+        if (string.IsNullOrWhiteSpace(accountUri))
         {
-            // Never silently degrade in Production: storage must come from Managed Identity there.
-            throw new InvalidOperationException(
-                "Jobs:Storage:AccountUri must be configured in Production. The Azurite fallback is for local development only.");
+            if (environment.IsProduction())
+            {
+                // Never silently degrade in Production: storage must come from Managed Identity there.
+                throw new InvalidOperationException(
+                    "Jobs:Storage:AccountUri must be configured in Production.");
+            }
+            return null;
         }
         try
         {
-            var service = string.IsNullOrEmpty(accountUri)
-                ? new BlobServiceClient(AzuriteConnectionString)
-                : new BlobServiceClient(new Uri(accountUri), new DefaultAzureCredential());
+            var service = new BlobServiceClient(new Uri(accountUri), new DefaultAzureCredential());
             var container = service.GetBlobContainerClient(ContainerName);
             using var probeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await container.CreateIfNotExistsAsync(cancellationToken: probeTimeout.Token);
@@ -228,7 +260,7 @@ public sealed class JobBlobStorage(
         catch (Exception ex)
         {
             logger.LogWarning(ex,
-                "Blob storage unreachable — running filesystem-only. Start Azurite with 'docker compose up -d' and restart the API to enable the mirror.");
+                "Azure Blob storage unreachable — running filesystem-only. Verify Azure login (az login) or RBAC on Jobs:Storage:AccountUri, or set Jobs:Storage:Mode=FileSystem.");
             return null;
         }
     }

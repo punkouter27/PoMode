@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace PoMode.Api.Features.Analysis;
 
 /// <summary>Per-job folder persistence under Jobs:RootPath. The folder is the working copy;
-/// when <see cref="JobBlobStorage"/> is connected (Azurite in dev, Azure Storage in prod) every
+/// when <see cref="JobBlobStorage"/> is connected to Azure Storage every
 /// write is mirrored to blob storage and reads fall back to it when the local file is gone.</summary>
 public sealed class JobStore(IConfiguration configuration, TimeProvider time, JobBlobStorage? blobs = null)
 {

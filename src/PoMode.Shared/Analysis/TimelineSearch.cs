@@ -1,8 +1,7 @@
 namespace PoMode.Shared.Analysis;
 
 /// <summary>
-/// The one home for binary searches over time-ordered lists (see the Shared carve-out in
-/// CLAUDE.md). Both searches assume the list is sorted by start time; the covering search
+/// The one home for binary searches over time-ordered lists (see AGENTS.md). Both searches assume the list is sorted by start time; the covering search
 /// additionally assumes non-overlapping half-open <c>[start, end)</c> spans, so a boundary
 /// time belongs to the later item.
 /// </summary>

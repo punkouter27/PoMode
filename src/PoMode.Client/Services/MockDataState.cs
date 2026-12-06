@@ -38,7 +38,7 @@ public sealed class MockDataState
     /// placeholder executor (the server marks those via <see cref="StagePlan.IsPlaceholder"/>).
     /// The <c>Fake*</c> name check stays as a fallback: plans persisted before the flag existed
     /// deserialize with <c>IsPlaceholder = false</c>, and jobs live for days — without it those
-    /// jobs would render fabricated data with no banner. CLAUDE.md requires the "USING MOCK DATA"
+    /// jobs would render fabricated data with no banner. AGENTS.md requires the "USING MOCK DATA"
     /// banner whenever displayed data is mock/local; a single fake stage makes the whole result
     /// partly fabricated, so any fake stage keeps the banner on.
     /// </summary>

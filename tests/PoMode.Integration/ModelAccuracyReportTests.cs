@@ -266,7 +266,7 @@ public sealed class ModelAccuracyReportTests : IDisposable
     ///
     /// <para>One exclusion, and it is policy rather than measurement: when the default is a model,
     /// the classic model-less fallbacks are not in the contest. They rank after every model by
-    /// design (CLAUDE.md) because they exist for when no model can run, and the synthetic stems
+    /// design (AGENTS.md) because they exist for when no model can run, and the synthetic stems
     /// here — clean, monophonic, harmonic — are exactly YIN's best case, not the separated vocals a
     /// real job feeds it; on the real recording YIN reads the bass. The report still prints their
     /// scores, and says so when one beats the default.</para>

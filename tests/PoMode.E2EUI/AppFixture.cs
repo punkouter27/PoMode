@@ -66,6 +66,7 @@ public class AppFixture : IAsyncLifetime
                 // under test (AuthTests covers picking them).
                 ["Session__DefaultInitials"] = "TST",
                 ["Jobs__RootPath"] = _jobsRoot,
+                ["Jobs__Storage__Mode"] = "FileSystem",
                 // Browser tests assert on the deterministic YIN pitch track; a real model download
                 // completing mid-suite would flip ExecutionPlanner onto the (non-deterministic here) local
                 // tier and also make these tests depend on network access. Models:RootPath is isolated

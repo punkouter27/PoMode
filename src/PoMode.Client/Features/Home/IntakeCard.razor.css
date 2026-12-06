@@ -85,34 +85,39 @@
     color: var(--pm-accent);
 }
 
-/* The file input lies over the whole button, invisible: a click opens the picker and a file dropped
-   on the button lands in the input — the arrangement RadzenUpload itself uses. Kept focusable
-   rather than display:none, so the keyboard reaches the picker through it. */
-.upload-choose {
-    position: relative;
+/* RadzenUpload rendered as a single inline button without the extra buttonbar chrome. */
+.intake-actions ::deep .upload-choose .rz-fileupload-buttonbar {
+    padding: 0;
+    background: transparent;
+}
+
+.intake-actions ::deep .upload-choose .rz-fileupload-choose {
     display: inline-flex;
     align-items: center;
     gap: var(--pm-space-1);
+    font-size: var(--rz-button-md-font-size, 0.875rem);
+    padding: var(--rz-button-md-padding, 0.5rem 1rem);
+    min-height: var(--rz-button-md-height, 2.25rem);
+    background-color: var(--rz-primary);
+    color: var(--rz-on-primary);
     cursor: pointer;
 }
 
-.upload-choose:focus-within {
+.intake-actions ::deep .upload-choose .rz-fileupload-choose:focus-within {
     outline: 2px solid var(--pm-accent);
     outline-offset: 2px;
 }
 
-.upload-choose:has(input:disabled) {
+.intake-actions ::deep .upload-choose .rz-fileupload-choose.rz-state-disabled {
     opacity: 0.6;
     cursor: progress;
 }
 
-.upload-choose input {
-    position: absolute;
+.intake-actions ::deep .upload-choose .rz-fileupload-choose input[type="file"] {
     inset: 0;
     width: 100%;
     height: 100%;
-    opacity: 0;
-    cursor: inherit;
+    font-size: 0;
 }
 
 .upload-hero-sub {

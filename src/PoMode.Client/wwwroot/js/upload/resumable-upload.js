@@ -188,26 +188,54 @@ export function takeUnsent() {
     return blob;
 }
 
+/// Resolves a direct <input type="file"> or the one inside a RadzenUpload root element.
+function resolveFileInput(source) {
+    if (typeof HTMLInputElement !== 'undefined' && source instanceof HTMLInputElement) {
+        return source;
+    }
+    if (typeof Element !== 'undefined' && source instanceof Element) {
+        return source.querySelector('input[type="file"]');
+    }
+    return null;
+}
+
+function readPickedFile(input) {
+    if (!input) {
+        return null;
+    }
+    if (input.files && input.files[0]) {
+        return input.files[0];
+    }
+    const radzenUpload = input.id && window.Radzen?.uploadComponents?.[input.id];
+    return radzenUpload?.files?.[0] ?? null;
+}
+
 /// The picked file's name and size, read before anything is sent so the page can check them against
 /// the shared rule (AudioFileChoiceValidator) and say what is wrong under the picker. Null when the
 /// dialog was cancelled. `clear` empties the input, so choosing the same file again still fires.
-export function peek(input) {
-    const picked = input && input.files && input.files[0];
+export function peek(source) {
+    const picked = readPickedFile(resolveFileInput(source));
     return picked ? { fileName: picked.name || '', length: picked.size } : null;
 }
 
-export function clear(input) {
+export function clear(source) {
+    const input = resolveFileInput(source);
     if (input) {
         input.value = '';
+        const radzenUpload = input.id && window.Radzen?.uploadComponents?.[input.id];
+        if (radzenUpload && Array.isArray(radzenUpload.files)) {
+            radzenUpload.files = [];
+        }
     }
 }
 
 function toBlob(source) {
-    if (typeof HTMLInputElement !== 'undefined' && source instanceof HTMLInputElement) {
-        const picked = source.files && source.files[0];
+    const input = resolveFileInput(source);
+    if (input) {
+        const picked = readPickedFile(input);
         // Cleared so choosing the same file again (to resume it, or analyse it twice) still fires
         // a change event. The File object stays readable after its input is reset.
-        source.value = '';
+        clear(input);
         return picked || null;
     }
     if (source instanceof Blob) {

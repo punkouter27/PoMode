@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     Counts the way the runner counts: `dotnet test --list-tests`, so every InlineData row is a test.
-    Nothing runs, so Azurite and the Playwright browsers are not needed. Build first; the script
+    Nothing runs, so external services and Playwright browsers are not needed. Build first; the script
     passes --no-build so it lists exactly what was just built.
 
 .PARAMETER Configuration

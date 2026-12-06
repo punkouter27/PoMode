@@ -38,35 +38,35 @@
     flex-wrap: wrap;
 }
 
-/* The file input covers its button, so a click or a dropped file lands on it; kept focusable rather
-   than display:none, so the keyboard reaches the picker through it. */
-.drums-choose {
-    position: relative;
+/* RadzenUpload rendered as a compact inline button matching the neighbouring small light buttons. */
+.drums-add ::deep .drums-choose .rz-fileupload-buttonbar {
+    padding: 0;
+    background: transparent;
+}
+
+.drums-add ::deep .drums-choose .rz-fileupload-choose {
     display: inline-flex;
     align-items: center;
     gap: var(--pm-space-1);
+    background-color: var(--rz-light);
+    color: var(--rz-on-light);
     cursor: pointer;
 }
 
-.drums-choose:focus-within {
+.drums-add ::deep .drums-choose .rz-fileupload-choose:focus-within {
     outline: 2px solid var(--pm-accent);
     outline-offset: 2px;
 }
 
-.drums-choose:has(input:disabled) {
+.drums-add ::deep .drums-choose .rz-fileupload-choose.rz-state-disabled {
     opacity: 0.6;
     cursor: progress;
 }
 
-.drums-choose input {
-    position: absolute;
+.drums-add ::deep .drums-choose .rz-fileupload-choose input[type="file"] {
     inset: 0;
     width: 100%;
     height: 100%;
-    opacity: 0;
-    cursor: inherit;
-    /* The browser's own "Choose file" text is wider than a small button and is never seen; with no
-       size it has nothing to clip. */
     font-size: 0;
 }
 

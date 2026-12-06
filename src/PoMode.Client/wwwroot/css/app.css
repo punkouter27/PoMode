@@ -4,7 +4,8 @@
 .rz-button-lg,
 .rz-button-md,
 .rz-button-sm,
-.rz-button-xs {
+.rz-button-xs,
+.rz-fileupload .rz-button {
     text-transform: none;
     letter-spacing: normal;
 }

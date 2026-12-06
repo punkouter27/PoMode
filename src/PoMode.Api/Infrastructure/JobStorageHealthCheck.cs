@@ -28,7 +28,7 @@ public sealed class JobStorageHealthCheck(JobStore store, JobBlobStorage? blobs 
                 BlobMirrorStatus.Connected => HealthCheckResult.Healthy("Job storage writable; blob mirror connected."),
                 BlobMirrorStatus.Disabled => HealthCheckResult.Healthy("Job storage writable; blob mirror disabled by configuration."),
                 _ => HealthCheckResult.Degraded(
-                    "Job storage writable, but the blob mirror is unreachable — start Azurite with 'docker compose up -d' and restart the API."),
+                    "Job storage writable, but the Azure Blob mirror is unreachable — verify Azure credentials or Jobs:Storage:AccountUri."),
             };
     }
 }

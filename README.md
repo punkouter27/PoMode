@@ -26,11 +26,12 @@ follows, the architecture, constraints, test tiers and development workflow.
 
 ## Local development
 
-Use the .NET SDK pinned by `global.json`. Start the local Azurite emulator if you want the
-blob mirror (the default is file-system storage), then run the host:
+Use the .NET SDK pinned by `global.json`. In Development, `appsettings.Development.json` points
+the blob mirror to real Azure Storage (`https://stpomode2.blob.core.windows.net` via
+`DefaultAzureCredential` / `az login`, falling back to local filesystem when unreachable; set
+`Jobs__Storage__Mode=FileSystem` to disable the mirror locally). Run the host:
 
 ```powershell
-docker compose up -d
 dotnet run --project src/PoMode.Api
 ```
 
