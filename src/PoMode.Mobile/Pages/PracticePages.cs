@@ -126,7 +126,7 @@ public sealed partial class PracticePage : ContentPage, IDisposable
 {
     private const int CountInBeats = 4;
     private const double MaxTakeSeconds = 300;
-    private static readonly string[] TabNames = ["Sing", "Voice test", "Takes", "Guitar jam", "Drone"];
+    private static readonly string[] TabNames = ["Sing", "Voice test", "Guitar jam", "Drone"];
     private readonly MobileApi _api;
     private readonly IMicrophone _mic;
     private readonly ITrackPlayerFactory _players;
@@ -240,7 +240,6 @@ public sealed partial class PracticePage : ContentPage, IDisposable
             {
                 "Sing" => await SingAsync(),
                 "Voice test" => await VoiceTestAsync(),
-                "Takes" => await TakesAsync(),
                 "Guitar jam" => Jam(),
                 _ => Drone(),
             };
@@ -327,7 +326,7 @@ public sealed partial class PracticePage : ContentPage, IDisposable
         });
         keyboard.IsEnabled = _midi.IsSupported;
 
-        return Ui.Stack(10,
+        VerticalStackLayout page = Ui.Stack(10,
             Ui.Text("Sing any melody over these chords and the analyser tells you which mode it turned out to be in. Nothing is scored."),
             Ui.Field("Home note", key),
             Ui.Field("Mode", mode),
@@ -347,6 +346,33 @@ public sealed partial class PracticePage : ContentPage, IDisposable
             })),
             _state,
             TakeButtons());
+
+        if (_voice?.Voice is { TypeLabel: not null } singer)
+        {
+            page.Add(Ui.H2("Your voice"));
+            page.Add(Ui.Text($"{singer.TypeLabel}{(singer.Leaning is null ? "" : $" ({singer.Leaning})")}"));
+            page.Add(Ui.Muted(singer.Summary));
+            if (singer.StrongestSentence is { } strongest)
+            {
+                page.Add(Ui.Muted(strongest));
+            }
+        }
+
+        TakeHistoryDto? history = await _api.GetTakeHistoryAsync(CurrentRequest());
+        if (history is { Takes.Count: > 0 })
+        {
+            page.Add(Ui.H2($"Takes over {_melody?.ProgressionName ?? "these chords"}"));
+            page.Add(Ui.Muted(history.Summary));
+            foreach (PastTakeDto t in history.Takes)
+            {
+                page.Add(Ui.Card(Ui.Stack(2,
+                    Ui.Text(t.Reading),
+                    Ui.Muted($"{t.SungOver} · {t.CreatedAt.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.CurrentCulture)}")),
+                    () => Shell.Current.GoToAsync($"song?id={t.JobId}")));
+            }
+        }
+
+        return page;
     }
 
     private View TakeButtons()
@@ -667,42 +693,6 @@ public sealed partial class PracticePage : ContentPage, IDisposable
 
         await Ui.Toast(ok ? $"{pick} connected. Play to hear it." : $"{pick} wouldn't open.");
         return ok;
-    }
-
-    // ---- Takes ---------------------------------------------------------------------------------------------
-
-    private async Task<View> TakesAsync()
-    {
-        VerticalStackLayout v = Ui.Stack(8);
-        _voice = await _api.GetVocalRangeAsync(_mode);
-        if (_voice?.Voice is { TypeLabel: not null } singer)
-        {
-            v.Add(Ui.H2("Your voice"));
-            v.Add(Ui.Text($"{singer.TypeLabel}{(singer.Leaning is null ? "" : $" ({singer.Leaning})")}"));
-            v.Add(Ui.Muted(singer.Summary));
-            if (singer.StrongestSentence is { } strongest)
-            {
-                v.Add(Ui.Muted(strongest));
-            }
-        }
-
-        if (_voice is { } range)
-        {
-            v.Add(Ui.Muted(range.Summary));
-        }
-
-        TakeHistoryDto? history = await _api.GetTakeHistoryAsync(CurrentRequest());
-        v.Add(Ui.H2($"Takes over {_melody?.ProgressionName ?? "these chords"}"));
-        v.Add(Ui.Muted(history?.Summary ?? ""));
-        foreach (PastTakeDto t in history?.Takes ?? [])
-        {
-            v.Add(Ui.Card(Ui.Stack(2,
-                Ui.Text(t.Reading),
-                Ui.Muted($"{t.SungOver} · {t.CreatedAt.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.CurrentCulture)}")),
-                () => Shell.Current.GoToAsync($"song?id={t.JobId}")));
-        }
-
-        return v;
     }
 
     // ---- Guitar jam ----------------------------------------------------------------------------------------

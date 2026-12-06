@@ -26,11 +26,10 @@
    restart-safe job whose harmony is known and whose melody is the singer's. This page is a second,
    narrower door onto that — the Mode Lab is a studio, and this is the one exercise. *@
 
-@* Three jobs, three tabs, so the page is one screen rather than a stack of cards: singing over the
-   chords (with the backing it is sung over), what earlier takes over them turned out to be, and the
-   guitar jam, which has its own key and needs none of the backing row. Client rendering keeps every
-   tab mounted, so a take, a plot or a jam survives a look at another tab. Each tab is an address
-   too (/practice, /practice/takes, /practice/jam), and moving between them keeps this one page. *@
+@* Three jobs, three tabs: singing over the chords (with your earlier takes and voice profile right
+   below), the 5-note voice skill test, and the guitar jam. Client rendering keeps every tab
+   mounted, so a take, a plot or a jam survives a look at another tab. Each tab is an address too
+   (/practice, /practice/voice-test, /practice/jam), and moving between them keeps this one page. *@
 <div class="practice">
 <RadzenTabs RenderMode="TabRenderMode.Client" class="practice-tabs" SelectedIndex="@_tab" SelectedIndexChanged="@OnTabChangedAsync">
     <Tabs>
@@ -172,17 +171,9 @@
                    used to push everything under it down the page. *@
                 <div class="pm-skeleton take-skeleton" aria-hidden="true"></div>
             }
-        </RadzenTabsItem>
-        <RadzenTabsItem Text="Voice test">
-            @* 5-note slow pitch & timing test: plays 5 notes with half/whole rhythms, counts in,
-               records your hum, and judges intonation (cents) and timing (ms) server-side. *@
-            <VoiceSkillTest @ref="_voiceTest" Disabled="@(_state is TakeState.CountingIn or TakeState.Recording)" Started="@StopForSubTabAsync" />
-        </RadzenTabsItem>
-        <RadzenTabsItem Text="@TakesTabLabel">
-            @* Voice type and strongest note from the takes below, worded server-side. Here rather than on
-               the Sing tab: it is a reading of those takes, and beside the backing it pushed the take
-               itself under the fold of a desktop screen. Present only once the range is: both are read
-               from the same pool of notes. *@
+
+            @* Earlier takes over these chords and the singer's voice profile live right under the
+               take card on the same Sing page, shown once the singer has recorded takes. *@
             @if (_voice?.Voice is { TypeLabel: not null } singer)
             {
                 <RadzenCard class="practice-singer-card">
@@ -190,7 +181,15 @@
                     <SingerCard Voice="singer" Id="practice-singer" />
                 </RadzenCard>
             }
-            <TakeHistory History="_history" OnDeleted="OnTakeDeletedAsync" OnSing="@(() => OnTabChangedAsync(0))" />
+            @if (_history is { Takes.Count: > 0 })
+            {
+                <TakeHistory History="_history" OnDeleted="OnTakeDeletedAsync" />
+            }
+        </RadzenTabsItem>
+        <RadzenTabsItem Text="Voice test">
+            @* 5-note slow pitch & timing test: plays 5 notes with half/whole rhythms, counts in,
+               records your hum, and judges intonation (cents) and timing (ms) server-side. *@
+            <VoiceSkillTest @ref="_voiceTest" Disabled="@(_state is TakeState.CountingIn or TakeState.Recording)" Started="@StopForSubTabAsync" />
         </RadzenTabsItem>
         <RadzenTabsItem Text="Guitar jam">
             @* Practice for the hands rather than the voice: open guitar chords that sound richer than they are to

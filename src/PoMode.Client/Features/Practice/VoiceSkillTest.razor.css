@@ -357,6 +357,87 @@
     font-variant-numeric: tabular-nums;
 }
 
+.vskill-trend {
+    margin-bottom: var(--pm-space-3);
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--pm-border);
+    border-radius: var(--po-radius-sm);
+    background: var(--pm-lane-bg);
+}
+
+.vskill-trend-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pm-space-2);
+    margin-bottom: 0.3rem;
+    font-size: var(--pm-text-xs);
+    color: var(--pm-fg-muted);
+}
+
+.vskill-trend-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.vskill-swatch {
+    display: inline-block;
+    width: 0.75rem;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.vskill-swatch.overall {
+    background: var(--pm-accent);
+}
+
+.vskill-swatch.pitch {
+    background: var(--pm-ok);
+}
+
+.vskill-trend-delta {
+    font-weight: 600;
+    color: var(--pm-fg);
+    font-variant-numeric: tabular-nums;
+}
+
+.vskill-trend-svg {
+    display: block;
+    width: 100%;
+    height: 88px;
+}
+
+.vskill-trend-grid {
+    stroke: var(--pm-border);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.vskill-trend-line {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.vskill-trend-line.overall {
+    stroke: var(--pm-accent);
+    stroke-width: 2.5;
+}
+
+.vskill-trend-line.pitch {
+    stroke: var(--pm-ok);
+    stroke-width: 1.75;
+    stroke-dasharray: 4 3;
+}
+
+.vskill-trend-dot {
+    fill: var(--pm-accent);
+    stroke: var(--pm-lane-bg);
+    stroke-width: 1.5;
+}
+
 @media (max-width: 640px) {
     .vskill-controls {
         gap: 0.45rem;

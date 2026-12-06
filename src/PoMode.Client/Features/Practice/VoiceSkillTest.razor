@@ -221,6 +221,33 @@
                     }
                 </span>
             </div>
+
+            @if (TrendGeometry(history) is { } trend)
+            {
+                <div class="vskill-trend" data-testid="vskill-trend">
+                    <div class="vskill-trend-head">
+                        <span class="vskill-trend-legend">
+                            <span class="vskill-swatch overall" aria-hidden="true"></span>Overall
+                            <span class="vskill-swatch pitch" aria-hidden="true"></span>Pitch
+                        </span>
+                        <span class="vskill-trend-delta">@trend.DeltaLabel</span>
+                    </div>
+                    <svg class="vskill-trend-svg" viewBox="0 0 360 96" preserveAspectRatio="none"
+                         role="img" aria-label="@trend.AriaLabel">
+                        <line class="vskill-trend-grid" x1="8" y1="26" x2="352" y2="26" />
+                        <line class="vskill-trend-grid" x1="8" y1="50" x2="352" y2="50" />
+                        <polyline class="vskill-trend-line pitch" points="@trend.PitchPoints" />
+                        <polyline class="vskill-trend-line overall" points="@trend.OverallPoints" />
+                        @foreach (var pt in trend.Dots)
+                        {
+                            <circle class="vskill-trend-dot" cx="@pt.X" cy="@pt.Y" r="3.2">
+                                <title>@pt.Tooltip</title>
+                            </circle>
+                        }
+                    </svg>
+                </div>
+            }
+
             <div class="vskill-table-wrap">
                 <table class="vskill-table" aria-label="Recent voice skill test attempts">
                     <thead>

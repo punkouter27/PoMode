@@ -18,7 +18,7 @@ public partial class Practice
     /// <summary>A song page's loop (<see cref="SongLoops"/>): sing over the song's own chords.</summary>
     [SupplyParameterFromQuery] public string? Loop { get; set; }
 
-    /// <summary>The tab's address: none for Sing, "voice-test", "takes" or "jam" (<see cref="TabPaths"/>).</summary>
+    /// <summary>The tab's address: none for Sing (and takes), "voice-test" or "jam" (<see cref="TabPaths"/>).</summary>
     [Parameter] public string? Tab { get; set; }
 
     /// <summary>Where a take is in its cycle — one answer to "what is happening" rather than four
@@ -33,26 +33,22 @@ public partial class Practice
     /// time, so this bounds memory rather than musical patience.</summary>
     private const double MaxTakeSeconds = 300.0;
 
-    /// <summary>The voice test is the second tab; the jam is the fourth.</summary>
+    /// <summary>The voice test is the second tab; the jam is the third.</summary>
     private const int VoiceTestTab = 1;
-    private const int JamTab = 3;
+    private const int JamTab = 2;
 
     private IJSObjectReference? _hum;
     private VoiceSkillTest? _voiceTest;
     private ChordJam? _jam;
     private int _tab;
 
-    /// <summary>The count is on the tab, so how many takes there are is known without opening it.</summary>
-    private string TakesTabLabel => _history is { Takes.Count: > 0 } history ? $"Your takes ({history.Takes.Count})" : "Your takes";
-
     /// <summary>Each tab's address under /practice, in tab order.</summary>
-    private static readonly string[] TabPaths = ["practice", "practice/voice-test", "practice/takes", "practice/jam"];
+    private static readonly string[] TabPaths = ["practice", "practice/voice-test", "practice/jam"];
 
     /// <summary>The tab the address names.</summary>
     private int TabFromAddress => Tab?.ToLowerInvariant() switch
     {
         "voice-test" => VoiceTestTab,
-        "takes" => 2,
         "jam" => JamTab,
         _ => 0,
     };

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using PoMode.Client.Services;
@@ -529,6 +530,52 @@ public partial class VoiceSkillTest
         double v when v > 0 => $"avg +{v:0} ms late",
         double v => $"avg {v:0} ms early",
     };
+
+    private sealed record TrendDot(string X, string Y, string Tooltip);
+    private sealed record TrendChart(string OverallPoints, string PitchPoints, TrendDot[] Dots, string DeltaLabel, string AriaLabel);
+
+    /// <summary>Builds a chronological sparkline once a singer has at least 3 saved attempts.</summary>
+    private static TrendChart? TrendGeometry(VoiceSkillHistoryDto history)
+    {
+        if (history.Recent.Count < 3)
+        {
+            return null;
+        }
+        var ordered = history.Recent.Reverse().ToArray();
+        const double padX = 12.0;
+        const double width = 360.0 - (2 * padX);
+        const double topY = 10.0;
+        const double height = 76.0;
+
+        static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+        double XOf(int i) => padX + (ordered.Length == 1 ? width / 2.0 : width * i / (ordered.Length - 1));
+        static double YOf(int score) => topY + ((100.0 - Math.Clamp(score, 0, 100)) / 100.0 * height);
+
+        var overallPts = new string[ordered.Length];
+        var pitchPts = new string[ordered.Length];
+        var dots = new TrendDot[ordered.Length];
+
+        for (var i = 0; i < ordered.Length; i++)
+        {
+            var item = ordered[i];
+            var x = F(XOf(i));
+            var yOverall = F(YOf(item.OverallScore));
+            var yPitch = F(YOf(item.PitchScore));
+            overallPts[i] = $"{x},{yOverall}";
+            pitchPts[i] = $"{x},{yPitch}";
+            dots[i] = new TrendDot(x, yOverall, $"{item.TakenAt.ToLocalTime():MMM d, HH:mm}: Overall {item.OverallScore}/100 (Pitch {item.PitchScore}, Timing {item.TimingScore})");
+        }
+
+        var delta = ordered[^1].OverallScore - ordered[0].OverallScore;
+        var deltaLabel = delta switch
+        {
+            > 0 => $"+{delta} pts over last {ordered.Length} tests",
+            < 0 => $"{delta} pts over last {ordered.Length} tests",
+            _ => $"Steady across last {ordered.Length} tests",
+        };
+        var aria = $"Score trend across your last {ordered.Length} attempts: started at {ordered[0].OverallScore} and latest is {ordered[^1].OverallScore} out of 100.";
+        return new TrendChart(string.Join(' ', overallPts), string.Join(' ', pitchPts), dots, deltaLabel, aria);
+    }
 
     public async ValueTask DisposeAsync()
     {

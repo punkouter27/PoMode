@@ -148,8 +148,60 @@ public sealed class VoiceSkillPlot : IDrawable
     }
 }
 
+/// <summary>Chronological Overall + Pitch score sparkline shown once 3+ voice tests are saved.</summary>
+public sealed class VoiceSkillTrendPlot(IReadOnlyList<VoiceSkillAttemptDto> chronological) : IDrawable
+{
+    public void Draw(ICanvas canvas, RectF dirtyRect)
+    {
+        RectF rect = dirtyRect;
+        canvas.FillColor = Colors.Gray.WithAlpha(0.08f);
+        canvas.FillRectangle(rect);
+        if (chronological.Count < 3)
+        {
+            return;
+        }
+
+        const float padX = 12;
+        const float padY = 10;
+        float plotW = Math.Max(10, rect.Width - (2 * padX));
+        float plotH = Math.Max(10, rect.Height - (2 * padY));
+
+        float X(int index) => rect.Left + padX + (plotW * index / (chronological.Count - 1));
+        float Y(int score) => rect.Top + padY + ((100f - Math.Clamp(score, 0, 100)) / 100f * plotH);
+
+        // Reference lines at 50 and 75.
+        canvas.StrokeColor = Colors.Gray.WithAlpha(0.28f);
+        canvas.StrokeSize = 1;
+        canvas.DrawLine(rect.Left + padX, Y(75), rect.Right - padX, Y(75));
+        canvas.DrawLine(rect.Left + padX, Y(50), rect.Right - padX, Y(50));
+
+        // Pitch score trend (green).
+        canvas.StrokeColor = Ui.Good;
+        canvas.StrokeSize = 1.8f;
+        for (int i = 1; i < chronological.Count; i++)
+        {
+            canvas.DrawLine(X(i - 1), Y(chronological[i - 1].PitchScore), X(i), Y(chronological[i].PitchScore));
+        }
+
+        // Overall score trend (accent) with data dots.
+        canvas.StrokeColor = Ui.AccentText;
+        canvas.StrokeSize = 2.6f;
+        for (int i = 1; i < chronological.Count; i++)
+        {
+            canvas.DrawLine(X(i - 1), Y(chronological[i - 1].OverallScore), X(i), Y(chronological[i].OverallScore));
+        }
+
+        canvas.FillColor = Ui.AccentText;
+        for (int i = 0; i < chronological.Count; i++)
+        {
+            canvas.FillCircle(X(i), Y(chronological[i].OverallScore), 3.2f);
+        }
+    }
+}
+
 public sealed partial class PracticePage
 {
+    private const string VoiceTimingPrefKey = "pomode_voice_timing_ms";
     private readonly VoiceSkillPlot _vskillPlot = new();
     private GraphicsView? _vskillPlotView;
     private readonly Label _vskillStatus = Ui.Muted("");
@@ -159,6 +211,7 @@ public sealed partial class PracticePage
     private VoiceSkillDifficulty _vskillDifficulty = VoiceSkillDifficulty.Easy;
     private VoiceSkillRange _vskillRange = VoiceSkillRange.Medium;
     private bool _vskillClick = true;
+    private int _vskillNudgeMs = Preferences.Default.Get(VoiceTimingPrefKey, 0);
     private VoiceSkillChallengeDto? _vskillChallenge;
     private VoiceSkillResultDto? _vskillResult;
     private VoiceSkillHistoryDto? _vskillHistory;
@@ -208,6 +261,23 @@ public sealed partial class PracticePage
             }
         };
 
+        Slider nudgeSlider = new()
+        {
+            Minimum = -200,
+            Maximum = 500,
+            Value = Math.Clamp(_vskillNudgeMs, -200, 500),
+            WidthRequest = 160,
+            IsEnabled = !_vskillRunning && !_vskillJudging,
+        };
+        Label nudgeLabel = Ui.Muted(FormatNudge(_vskillNudgeMs), 12);
+        nudgeSlider.ValueChanged += (_, e) =>
+        {
+            int snapped = Math.Clamp((int)Math.Round(e.NewValue / 10.0) * 10, -200, 500);
+            _vskillNudgeMs = snapped;
+            nudgeLabel.Text = FormatNudge(snapped);
+        };
+        nudgeSlider.DragCompleted += (_, _) => Preferences.Default.Set(VoiceTimingPrefKey, _vskillNudgeMs);
+
         VerticalStackLayout stack = Ui.Stack(10,
             Ui.H2("5-note voice skill test"),
             Ui.Text("Listen to 5 slow notes (half and whole notes), then hum them back in the exact octave right after 4 count-in clicks."),
@@ -217,7 +287,8 @@ public sealed partial class PracticePage
             {
                 _vskillClick = on;
                 return Task.CompletedTask;
-            })));
+            })),
+            Ui.Field("Headphone timing", Ui.Row(nudgeSlider, nudgeLabel)));
 
         if (_vskillChallenge is { } challenge)
         {
@@ -472,7 +543,8 @@ public sealed partial class PracticePage
             pcm = _vskillPcm.ToArray();
         }
 
-        int leadBytes = Math.Min(pcm.Length, (int)(_vskillRecordStart * Wav.Rate) * 2);
+        double trimSec = Math.Max(0.0, _vskillRecordStart + (_vskillNudgeMs / 1000.0));
+        int leadBytes = Math.Min(pcm.Length, (int)(trimSec * Wav.Rate) * 2);
         byte[] trimmed = pcm[leadBytes..];
         if (trimmed.Length < Wav.Rate * 2 / 2)
         {
@@ -582,6 +654,19 @@ public sealed partial class PracticePage
             Ui.H2("Your voice test history"),
             Ui.Muted(summary));
 
+        if (history.Recent.Count >= 3)
+        {
+            VoiceSkillAttemptDto[] chronological = [.. history.Recent.Reverse()];
+            int delta = chronological[^1].OverallScore - chronological[0].OverallScore;
+            string deltaText = delta > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"+{delta} pts over last {chronological.Length} tests")
+                : delta < 0
+                    ? string.Create(CultureInfo.InvariantCulture, $"{delta} pts over last {chronological.Length} tests")
+                    : string.Create(CultureInfo.InvariantCulture, $"Steady across last {chronological.Length} tests");
+            list.Add(Ui.Muted($"Trend (Overall · Pitch) — {deltaText}", 12));
+            list.Add(new GraphicsView { Drawable = new VoiceSkillTrendPlot(chronological), HeightRequest = 92 });
+        }
+
         foreach (VoiceSkillAttemptDto item in history.Recent.Take(8))
         {
             string cents = item.AverageAbsPitchErrorCents is { } c
@@ -599,6 +684,13 @@ public sealed partial class PracticePage
 
     private static Color NoteColor(VoiceSkillNoteResultDto note)
         => !note.Detected ? Ui.Bad : ScoreColor((int)Math.Round((note.PitchScore + note.TimingScore) / 2.0));
+
+    private static string FormatNudge(int ms) => ms switch
+    {
+        0 => "As recorded",
+        > 0 => string.Create(CultureInfo.InvariantCulture, $"{ms} ms earlier"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{-ms} ms later"),
+    };
 
     private static string BiasText(double? value, string unit, string pos, string neg, double neutral) => value switch
     {
