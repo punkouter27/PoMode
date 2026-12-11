@@ -134,7 +134,7 @@ public sealed partial class PracticePage : ContentPage, IDisposable
     private readonly ToneMixer _mixer;
     private readonly IAudioOut _out;
     private readonly IToneSession _lockScreen;
-    private readonly HorizontalStackLayout _tabs = new();
+    private readonly VerticalStackLayout _tabs = new();
     private readonly ContentView _body = new();
     private readonly LivePlot _plot = new();
     private readonly GraphicsView _plotView;
@@ -177,7 +177,7 @@ public sealed partial class PracticePage : ContentPage, IDisposable
         _plotView = new GraphicsView { Drawable = _plot, HeightRequest = 260 };
         Content = new ScrollView
         {
-            Content = Ui.Stack(10, new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = _tabs }, _body),
+            Content = Ui.Stack(10, _tabs, _body),
             Padding = new Thickness(16),
         };
         RenderTabs();
@@ -236,6 +236,8 @@ public sealed partial class PracticePage : ContentPage, IDisposable
     {
         try
         {
+            // The plot and status labels live across rebuilds; free them from the old page first.
+            Ui.Detach(_plotView, _vibrato, _state);
             _body.Content = _tab switch
             {
                 "Sing" => await SingAsync(),
@@ -258,7 +260,7 @@ public sealed partial class PracticePage : ContentPage, IDisposable
     {
         Picker key = new() { Title = "Home note", ItemsSource = Enumerable.Range(0, 12).Select(i => ScaleModes.NoteName(i)).ToList(), SelectedIndex = _home };
         Picker mode = new() { Title = "Mode", ItemsSource = ScaleModes.All.Select(m => ScaleModes.DisplayName(m.ToString())).ToList(), SelectedIndex = ScaleModes.All.ToList().IndexOf(_mode) };
-        Picker progression = new() { Title = "Chords", ItemsSource = _progressions.Select(p => $"{p.Name} ({p.RomanNumerals})").ToList(), SelectedIndex = _progressions.FindIndex(p => p.Id == _progressionId) };
+        Picker progression = new() { Title = "Chords", ItemsSource = _progressions.Select(p => p.Name.Contains(p.RomanNumerals, StringComparison.Ordinal) ? p.Name : $"{p.Name} ({p.RomanNumerals})").ToList(), SelectedIndex = _progressions.FindIndex(p => p.Id == _progressionId) };
         Slider tempo = new() { Minimum = 50, Maximum = 180, Value = _bpm, WidthRequest = 170 };
         Label tempoLabel = Ui.Muted(string.Create(CultureInfo.InvariantCulture, $"{_bpm:0} BPM"));
         tempo.ValueChanged += (_, e) => tempoLabel.Text = string.Create(CultureInfo.InvariantCulture, $"{Math.Round(e.NewValue):0} BPM");
@@ -758,9 +760,18 @@ public sealed partial class PracticePage : ContentPage, IDisposable
 
     private static Grid JamSlider(string label, double value, Action<double> set)
     {
-        Slider s = new() { Minimum = 0, Maximum = 1, Value = value, WidthRequest = 170 };
-        s.ValueChanged += (_, e) => set(e.NewValue);
-        return Ui.Field(label, s);
+        Slider s = new() { Minimum = 0, Maximum = 1, Value = value, WidthRequest = 150 };
+        Label shown = Ui.Muted(Percent(value));
+        shown.WidthRequest = 48;
+        shown.VerticalOptions = LayoutOptions.Center;
+        s.ValueChanged += (_, e) =>
+        {
+            set(e.NewValue);
+            shown.Text = Percent(e.NewValue);
+        };
+        return Ui.Field(label, new HorizontalStackLayout { Spacing = 4, Children = { s, shown } });
+
+        static string Percent(double v) => string.Create(CultureInfo.InvariantCulture, $"{v * 100:0} %");
     }
 
     private async Task PlayJamAsync(ChordJamDto jam, int countIn = 0)

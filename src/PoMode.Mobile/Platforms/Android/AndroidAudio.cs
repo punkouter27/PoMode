@@ -232,10 +232,29 @@ public sealed class AndroidToneSession : IToneSession
     public void Show(ToneMixer mixer)
     {
         ToneService.Mixer = mixer;
+        ToneService.Requested = true;
         Ctx.StartForegroundService(new Intent(Ctx, typeof(ToneService)));
     }
 
-    public void Hide() => Ctx.StopService(new Intent(Ctx, typeof(ToneService)));
+    // Stop goes through the service: StopService racing a startForegroundService that has not reached
+    // startForeground yet makes Android 12+ kill the app (ForegroundServiceDidNotStartInTimeException) —
+    // what Mode Lab's Play then Stop did.
+    public void Hide()
+    {
+        if (!ToneService.Requested)
+        {
+            return;
+        }
+
+        try
+        {
+            Ctx.StartForegroundService(new Intent(Ctx, typeof(ToneService)).SetAction(ToneService.StopAction));
+        }
+        catch (Java.Lang.IllegalStateException)
+        {
+            Ctx.StopService(new Intent(Ctx, typeof(ToneService)));
+        }
+    }
 }
 
 /// <summary>
@@ -248,30 +267,61 @@ public sealed class ToneService : Service
     private const int Id = 606;
     private const string Channel = "tone";
     private const string Toggle = "toggle", Slower = "slower", Faster = "faster", StopAll = "stop";
+    public const string StopAction = StopAll;
     private MediaSession? _session;
 
     public static ToneMixer? Mixer { get; set; }
+
+    /// <summary>True from Show until the service is destroyed, so Hide only talks to a service that exists.</summary>
+    public static bool Requested { get; set; }
 
     public override IBinder? OnBind(Intent? intent) => null;
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        if (Mixer is not { } mixer)
-        {
-            StopSelf();
-            return StartCommandResult.NotSticky;
-        }
-
-        Apply(intent?.Action, mixer);
+        // Every startForegroundService must reach startForeground, even one that only stops: promote
+        // first, decide after. Returning early (no mixer) used to crash the app a few seconds later.
+        ToneMixer? mixer = Mixer;
         if (_session is null)
         {
             _session = new MediaSession(this, "PoModeTone");
             _session.SetCallback(new Callback(this));
             _session.Active = true;
-            mixer.Changed += Refresh;
+            if (mixer is not null)
+            {
+                mixer.Changed += Refresh;
+            }
         }
 
-        Notification note = Build(mixer);
+        Promote(mixer is null ? Placeholder() : Build(mixer));
+        if (mixer is null || intent?.Action == StopAll)
+        {
+            StopEverything(mixer, startId);
+            return StartCommandResult.NotSticky;
+        }
+
+        Apply(intent?.Action, mixer);
+        Refresh();
+        return StartCommandResult.NotSticky;
+    }
+
+    private void StopEverything(ToneMixer? mixer, int? startId = null)
+    {
+        mixer?.Set(drone: false, click: false);
+        StopForeground(StopForegroundFlags.Remove);
+        if (startId is { } id)
+        {
+            // Only stops if no newer start is queued; a plain StopSelf dropped a queued start mid-flight.
+            StopSelfResult(id);
+        }
+        else
+        {
+            StopSelf();
+        }
+    }
+
+    private void Promote(Notification note)
+    {
         if (OperatingSystem.IsAndroidVersionAtLeast(29))
         {
             StartForeground(Id, note, ForegroundService.TypeMediaPlayback);
@@ -280,8 +330,13 @@ public sealed class ToneService : Service
         {
             StartForeground(Id, note);
         }
+    }
 
-        return StartCommandResult.NotSticky;
+    private Notification Placeholder()
+    {
+        var manager = (NotificationManager)GetSystemService(NotificationService)!;
+        manager.CreateNotificationChannel(new NotificationChannel(Channel, "Drone and metronome", NotificationImportance.Low));
+        return new Notification.Builder(this, Channel).SetSmallIcon(Resource.Mipmap.appicon)!.SetContentTitle("PoMode practice")!.Build()!;
     }
 
     private void Apply(string? action, ToneMixer mixer)
@@ -298,8 +353,7 @@ public sealed class ToneService : Service
                 mixer.Set(bpm: mixer.Bpm + 5);
                 break;
             case StopAll:
-                mixer.Set(drone: false, click: false);
-                StopSelf();
+                StopEverything(mixer);
                 break;
         }
     }
@@ -351,6 +405,7 @@ public sealed class ToneService : Service
 
     public override void OnDestroy()
     {
+        Requested = false;
         if (Mixer is { } mixer)
         {
             mixer.Changed -= Refresh;
@@ -528,9 +583,12 @@ public sealed class AndroidBackgroundWork : IBackgroundWork
     internal const string ProgressChannel = "uploads";
     private static Context Ctx => AndroidApp.Context;
 
+    private static int _running;
+
     public void Start(Func<CancellationToken, Task> work, string status)
     {
         AndroidNotifier.Channels(Ctx);
+        Interlocked.Increment(ref _running);
         Ctx.StartForegroundService(new Intent(Ctx, typeof(UploadService)).PutExtra("text", status));
         _ = Task.Run(async () =>
         {
@@ -540,9 +598,27 @@ public sealed class AndroidBackgroundWork : IBackgroundWork
             }
             finally
             {
-                Ctx.StopService(new Intent(Ctx, typeof(UploadService)));
+                if (Interlocked.Decrement(ref _running) == 0)
+                {
+                    Finish();
+                }
             }
         });
+    }
+
+    // The last job to finish tells the service to stop itself. A StopService straight after
+    // startForegroundService (an empty queue finishes in milliseconds) beat startForeground and
+    // Android 12+ killed the app with ForegroundServiceDidNotStartInTimeException.
+    private static void Finish()
+    {
+        try
+        {
+            Ctx.StartForegroundService(new Intent(Ctx, typeof(UploadService)).SetAction(UploadService.DoneAction));
+        }
+        catch (Java.Lang.IllegalStateException)
+        {
+            Ctx.StopService(new Intent(Ctx, typeof(UploadService)));
+        }
     }
 
     public void Update(string status)
@@ -553,6 +629,7 @@ public sealed class AndroidBackgroundWork : IBackgroundWork
 public sealed class UploadService : Service
 {
     public const int Id = 505;
+    public const string DoneAction = "done";
     private PowerManager.WakeLock? _wake;
 
     public override IBinder? OnBind(Intent? intent) => null;
@@ -567,6 +644,14 @@ public sealed class UploadService : Service
         else
         {
             StartForeground(Id, note);
+        }
+
+        if (intent?.Action == DoneAction)
+        {
+            // Promoted above (Android insists), now go: StopSelfResult keeps running if a newer start is queued.
+            StopForeground(StopForegroundFlags.Remove);
+            StopSelfResult(startId);
+            return StartCommandResult.NotSticky;
         }
 
         if (_wake is null)

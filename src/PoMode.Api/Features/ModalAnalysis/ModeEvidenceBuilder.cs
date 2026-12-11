@@ -102,10 +102,10 @@ public static class ModeEvidenceBuilder
             return new ModeContrast(
                 Interval: contrast.Tone,
                 Degree: DegreeLabel(mode, contrast.Tone),
-                ToneName: ScaleModes.NoteName(tonic + contrast.Tone),
+                ToneName: ScaleModes.NoteName(tonic + contrast.Tone, tonic),
                 Rival: contrast.Rival.ToString(),
                 RivalDegree: DegreeLabel(contrast.Rival, contrast.RivalTone),
-                RivalToneName: ScaleModes.NoteName(tonic + contrast.RivalTone),
+                RivalToneName: ScaleModes.NoteName(tonic + contrast.RivalTone, tonic),
                 MelodyPercent: Percent(contrast.Tone),
                 ChordCount: chordCounts[contrast.Tone],
                 RivalMelodyPercent: Percent(contrast.RivalTone),
@@ -171,7 +171,7 @@ public static class ModeEvidenceBuilder
         var sangTone = (window.VocalMask & (1 << headline.Tone)) != 0;
         var sangRival = (window.VocalMask & (1 << headline.RivalTone)) != 0;
         return sangTone && !sangRival
-            ? $"The {ScaleModes.NoteName(tonicPitchClass + headline.Tone)} ({DegreeLabel(mode, headline.Tone)}) "
+            ? $"The {ScaleModes.NoteName(tonicPitchClass + headline.Tone, tonicPitchClass)} ({DegreeLabel(mode, headline.Tone)}) "
                 + $"sung here rules out {headline.Rival}."
             : null;
     }

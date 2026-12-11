@@ -154,7 +154,7 @@ public sealed class LibraryPage : ContentPage
                 UploadState.Failed => Ui.Bad,
                 _ => Ui.Accent,
             };
-            HorizontalStackLayout actions = Ui.Row();
+            FlexLayout actions = Ui.Row();
             if (u.State is UploadState.Failed)
             {
                 actions.Add(Ui.Secondary("Retry", async () =>
@@ -346,7 +346,7 @@ public sealed class SongPage : ContentPage, IDisposable
     private readonly JobWatcher _watcher;
     private readonly ITrackPlayerFactory _players;
     private readonly ContentView _body = new();
-    private readonly HorizontalStackLayout _tabsHost = new();
+    private readonly VerticalStackLayout _tabsHost = new();
     private readonly Label _title = Ui.H1("");
     private readonly Label _headline = Ui.Colored("", Ui.Accent, 18);
     private readonly List<InterpretationTurn> _history = [];
@@ -396,7 +396,7 @@ public sealed class SongPage : ContentPage, IDisposable
         });
         Content = new ScrollView
         {
-            Content = Ui.Stack(10, _title, _headline, new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = _tabsHost }, _body),
+            Content = Ui.Stack(10, _title, _headline, _tabsHost, _body),
             Padding = new Thickness(16),
         };
     }
@@ -794,7 +794,9 @@ public sealed class SongPage : ContentPage, IDisposable
             $"{s.MelodyNoteCount} notes · {s.NotesPerSecond:0.0} a second · {s.InScalePercent:0}% in the scale · {s.ModulationCount} key change(s) · {TimeSpan.FromSeconds(s.DurationSec):m\\:ss} long")));
         if (s.BiggestLeap is { } leap)
         {
-            v.Add(Ui.Muted($"Biggest leap: {leap}"));
+            // Same wording as the web's SongStatsPanel; interpolating the record printed its ToString().
+            v.Add(Ui.Muted(string.Create(CultureInfo.InvariantCulture,
+                $"Biggest leap: {leap.Semitones} st {(leap.Ascending ? "up" : "down")} · {leap.FromLabel}→{leap.ToLabel} at {TimeSpan.FromSeconds(leap.AtSec):m\\:ss}")));
         }
 
         v.Add(Ui.H2("Mode votes"));

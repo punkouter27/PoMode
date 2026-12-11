@@ -41,31 +41,35 @@ public static class Ui
 
     public static Label Text(string? text, double size = 15) => new() { Text = text, FontSize = size, LineBreakMode = LineBreakMode.WordWrap };
 
-    public static Label Muted(string? text, double size = 13)
+    public static Label Muted(string? text, double size = 14)
     {
-        Label label = new() { Text = text, FontSize = size, Opacity = 0.7, LineBreakMode = LineBreakMode.WordWrap };
+        // 14 sp at 0.78 opacity: 13 sp at 0.7 was hard to read on a phone held at arm's length.
+        Label label = new() { Text = text, FontSize = size, Opacity = 0.78, LineBreakMode = LineBreakMode.WordWrap };
         return label;
     }
 
-    public static Label Colored(string? text, Color color, double size = 13) => new() { Text = text, FontSize = size, TextColor = color, LineBreakMode = LineBreakMode.WordWrap };
+    public static Label Colored(string? text, Color color, double size = 14) => new() { Text = text, FontSize = size, TextColor = color, LineBreakMode = LineBreakMode.WordWrap };
+
+    /// <summary>Android's minimum comfortable touch target (48 dp).</summary>
+    public const double MinTouch = 48;
 
     public static Button Primary(string text, Func<Task> onClick)
     {
-        Button button = new() { Text = text, BackgroundColor = Accent, TextColor = Colors.White };
+        Button button = new() { Text = text, BackgroundColor = Accent, TextColor = Colors.White, MinimumHeightRequest = MinTouch };
         button.Clicked += async (_, _) => await Guard(button, onClick);
         return button;
     }
 
     public static Button Secondary(string text, Func<Task> onClick)
     {
-        Button button = new() { Text = text, BackgroundColor = Colors.Transparent, BorderColor = AccentText, BorderWidth = 1, TextColor = AccentText };
+        Button button = new() { Text = text, BackgroundColor = Colors.Transparent, BorderColor = AccentText, BorderWidth = 1, TextColor = AccentText, MinimumHeightRequest = MinTouch };
         button.Clicked += async (_, _) => await Guard(button, onClick);
         return button;
     }
 
     public static Button Danger(string text, Func<Task> onClick)
     {
-        Button button = new() { Text = text, BackgroundColor = Colors.Transparent, BorderColor = Bad, BorderWidth = 1, TextColor = Bad };
+        Button button = new() { Text = text, BackgroundColor = Colors.Transparent, BorderColor = Bad, BorderWidth = 1, TextColor = Bad, MinimumHeightRequest = MinTouch };
         button.Clicked += async (_, _) => await Guard(button, onClick);
         return button;
     }
@@ -120,15 +124,39 @@ public static class Ui
         return stack;
     }
 
-    public static HorizontalStackLayout Row(params IView[] children)
+    /// <summary>
+    /// A row that wraps onto the next line when it runs out of width, so buttons and chips are never
+    /// clipped off the right edge of a portrait phone (a HorizontalStackLayout just overflows).
+    /// </summary>
+    public static FlexLayout Row(params IView[] children)
     {
-        HorizontalStackLayout row = new() { Spacing = 8 };
+        FlexLayout row = Wrap(8);
         foreach (IView child in children)
         {
             row.Add(child);
         }
 
         return row;
+    }
+
+    private static FlexLayout Wrap(double gap)
+    {
+        FlexLayout flex = new()
+        {
+            Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap,
+            Direction = Microsoft.Maui.Layouts.FlexDirection.Row,
+            AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Center,
+            AlignContent = Microsoft.Maui.Layouts.FlexAlignContent.Start,
+        };
+        // FlexLayout has no Spacing: give every child (also ones added later) a right/bottom gap.
+        flex.ChildAdded += (_, e) =>
+        {
+            if (e.Element is View v)
+            {
+                v.Margin = new Thickness(0, 0, gap, gap);
+            }
+        };
+        return flex;
     }
 
     /// <summary>A label on the left, a control on the right.</summary>
@@ -165,9 +193,10 @@ public static class Ui
     }
 
     /// <summary>A row of buttons acting as tabs; returns the bar and lets the caller pick a page.</summary>
-    public static HorizontalStackLayout Tabs(IReadOnlyList<string> names, string selected, Action<string> pick)
+    public static FlexLayout Tabs(IReadOnlyList<string> names, string selected, Action<string> pick)
     {
-        HorizontalStackLayout bar = new() { Spacing = 6 };
+        // Wraps to a second line instead of scrolling sideways, so every tab is visible on a phone.
+        FlexLayout bar = Wrap(6);
         foreach (string name in names)
         {
             bool on = name == selected;
@@ -180,12 +209,40 @@ public static class Ui
                 BorderColor = AccentText,
                 BorderWidth = 1,
                 CornerRadius = 16,
+                MinimumHeightRequest = 40,
             };
             tab.Clicked += (_, _) => pick(name);
             bar.Add(tab);
         }
 
         return bar;
+    }
+
+    /// <summary>
+    /// Takes long-lived views out of whatever page they were last placed in, so a rebuilt page can
+    /// add them again. Android refuses a view that still has a parent ("The specified child already
+    /// has a parent") — Practice crashed when Sing rebuilt itself after the microphone prompt.
+    /// </summary>
+    public static void Detach(params View[] views)
+    {
+        foreach (View v in views)
+        {
+            switch (v.Parent)
+            {
+                case Layout layout:
+                    layout.Remove(v);
+                    break;
+                case ContentView host:
+                    host.Content = null;
+                    break;
+                case Border border:
+                    border.Content = null;
+                    break;
+                case ScrollView scroll:
+                    scroll.Content = null;
+                    break;
+            }
+        }
     }
 
     public static async Task Toast(string message)

@@ -175,7 +175,9 @@ public sealed class ModeLabPage : ContentPage
         }
 
         VerticalStackLayout v = Ui.Stack(8,
-            Ui.H2($"{Notes.ModeName(m.TonicPitchClass, m.Mode)} · {m.ProgressionName}"),
+            // The reply's TonicPitchClass is the home note, not the parent key ModeName expects (D Dorian read "E Dorian");
+            // name it from the request's parent key, as the web does.
+            Ui.H2($"{Notes.ModeName(_request.TonicPitchClass, _request.Mode)} · {m.ProgressionName}"),
             Ui.Text(string.Create(CultureInfo.InvariantCulture, $"{m.ModePercentage:0}% of the melody is in the mode · {m.Bpm:0} BPM")),
             Ui.Muted($"Scale: {string.Join(' ', m.ScaleNotes)}"),
             Ui.Text(m.CharacteristicExplanation),
