@@ -10,6 +10,7 @@ PoMode is a Profile 1 .NET 10 Blazor WebAssembly + Minimal API music-analysis ap
 - **Storage**: Use real Azure Storage (`Jobs:Storage:AccountUri` + `DefaultAzureCredential`) in Azure and Development, or `Jobs:Storage:Mode=FileSystem` for offline tests. Local storage emulators are strictly forbidden and refused at startup.
 - **Layout & `/diag`**: Sticky header (`PoMode` top-left, initials + settings top-right), `vYYMMDD` bottom-right (in-flow below content on mobile), zero horizontal scroll at 390px. `/diag` and `/api/diag` probe every configured service.
 - **Test Caps**: Unit <= 100, Integration <= 50, E2EAPI <= 25, E2EUI <= 25 (`scripts/test-caps.ps1`). Never mock data in Production.
+- **Agent Rules**: Only run tests related to recently changed functionality — never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less.
 
 ## Commands
 ```powershell
