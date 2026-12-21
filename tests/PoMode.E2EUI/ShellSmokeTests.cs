@@ -57,10 +57,7 @@ public class ShellSmokeTests(AppFixture app)
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/settings$"), new() { Timeout = AppFixture.ExpectTimeoutMs });
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Settings", Level = 1 })).ToBeVisibleAsync(expectOptions);
 
-        // Diagnostics is an operator's page: off until Settings switches it on, then linked from the
-        // account section at once (the page listens, no reload).
-        await Assertions.Expect(page.Locator("#open-diag")).ToHaveCountAsync(0);
-        await page.Locator("#more-tools .settings-row", new() { HasText = "Diagnostics" }).Locator(".rz-switch").ClickAsync();
+        // Diagnostics is linked directly from the consolidated Data & account option on Settings.
         await Assertions.Expect(page.Locator("#open-diag")).ToBeVisibleAsync(expectOptions);
 
         // /diag is the page, signed out or not, at a desktop and a phone width (the JSON is /api/diag);
