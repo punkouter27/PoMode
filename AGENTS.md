@@ -14,6 +14,7 @@ PoMode is a Profile 1 .NET 10 Blazor WebAssembly + Minimal API music-analysis ap
 
 ## Commands
 ```powershell
+dotnet run --project src/PoMode.Api # restart after changes
 dotnet format PoMode.slnx --verify-no-changes
 dotnet build PoMode.slnx -c Release
 dotnet test tests/PoMode.Unit
