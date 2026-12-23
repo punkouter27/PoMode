@@ -1,4 +1,6 @@
+using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Identity;
+using Azure.Security.KeyVault.Secrets;
 
 namespace PoMode.Api.Infrastructure;
 
@@ -33,7 +35,10 @@ public static class SecretsBootstrap
         {
             try
             {
-                builder.Configuration.AddAzureKeyVault(new Uri(vaultUri!), new DefaultAzureCredential());
+                builder.Configuration.AddAzureKeyVault(
+                    new Uri(vaultUri!),
+                    new DefaultAzureCredential(),
+                    new PoModeKeyVaultSecretManager());
                 return true;
             }
             catch (Exception)
@@ -42,4 +47,20 @@ public static class SecretsBootstrap
             }
         });
     }
+}
+
+/// <summary>
+/// Loads only enabled <c>PoMode--*</c> secrets from the shared vault while preserving the
+/// <c>PoMode:</c> configuration prefix expected by PoMode's option bindings.
+/// </summary>
+public sealed class PoModeKeyVaultSecretManager : KeyVaultSecretManager
+{
+    private const string AppPrefix = "PoMode--";
+
+    public override bool Load(SecretProperties secret) =>
+        (secret.Enabled ?? true)
+        && secret.Name.StartsWith(AppPrefix, StringComparison.OrdinalIgnoreCase);
+
+    public override string GetKey(KeyVaultSecret secret) =>
+        secret.Name.Replace("--", ConfigurationPath.KeyDelimiter);
 }

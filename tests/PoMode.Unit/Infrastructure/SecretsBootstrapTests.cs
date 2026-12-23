@@ -1,3 +1,4 @@
+using Azure.Security.KeyVault.Secrets;
 using PoMode.Api.Infrastructure;
 using Xunit;
 
@@ -29,5 +30,19 @@ public class SecretsBootstrapTests
             Assert.Equal(SecretSource.EnvironmentVariables, infoUnreachable.Source);
             Assert.True(infoUnreachable.FellBack);
         }
+    }
+
+    [Fact]
+    public void Secret_manager_loads_only_enabled_PoMode_secrets_and_preserves_prefix()
+    {
+        var manager = new PoModeKeyVaultSecretManager();
+        var props = new SecretProperties("PoMode--Push--VapidPrivateKey") { Enabled = true };
+
+        Assert.True(manager.Load(props));
+        Assert.Equal("PoMode:Push:VapidPrivateKey", manager.GetKey(SecretModelFactory.KeyVaultSecret(props, "secret")));
+
+        Assert.False(manager.Load(new SecretProperties("PoWatch--AzureStorage--ServiceUri") { Enabled = true }));
+        Assert.False(manager.Load(new SecretProperties("AzureAI--ApiKey") { Enabled = true }));
+        Assert.False(manager.Load(new SecretProperties("PoMode--AcoustId--ClientKey") { Enabled = false }));
     }
 }
