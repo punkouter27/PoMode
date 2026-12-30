@@ -10,15 +10,10 @@ PoMode is a Profile 1 .NET 10 Blazor WebAssembly + Minimal API music-analysis ap
 - **Storage**: Use real Azure Storage (`Jobs:Storage:AccountUri` + `DefaultAzureCredential`) in Azure and Development, or `Jobs:Storage:Mode=FileSystem` for offline tests. Local storage emulators are strictly forbidden and refused at startup.
 - **Layout & `/diag`**: Sticky header (`PoMode` top-left, initials + settings top-right), `vYYMMDD` bottom-right (in-flow below content on mobile), zero horizontal scroll at 390px. `/diag` and `/api/diag` probe every configured service.
 - **Test Caps**: Unit <= 100, Integration <= 50, E2EAPI <= 25, E2EUI <= 25 (`scripts/test-caps.ps1`). Never mock data in Production.
-- **Agent Rules**: Only run tests related to recently changed functionality — never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less.
+- **Fast Loop & Agent Rules**: Skip tests and `dotnet format` completely after code changes to speed up the dev loop; restart the app (`dotnet run --project src/PoMode.Api`) to review changes. Always ask 3 follow-up questions. Any answer >100 words must include a TL;DR ≤20 words.
 
 ## Commands
 ```powershell
-dotnet run --project src/PoMode.Api # restart after changes
-dotnet format PoMode.slnx --verify-no-changes
+dotnet run --project src/PoMode.Api # fast loop: edit & restart to review
 dotnet build PoMode.slnx -c Release
-dotnet test tests/PoMode.Unit
-dotnet test tests/PoMode.Integration
-dotnet test tests/PoMode.E2EAPI
-pwsh scripts/test-caps.ps1 -Configuration Release
 ```
